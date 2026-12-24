@@ -3,11 +3,19 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
+class LoboLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                          float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
+                          juce::Slider& slider) override;
+};
+
 class LoboEQ4AudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor&);
-    ~LoboEQ4AudioProcessorEditor() override = default;
+    ~LoboEQ4AudioProcessorEditor() override;
 
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -22,6 +30,7 @@ private:
     void drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area);
     void drawEQCurves(juce::Graphics& g, juce::Rectangle<float> area);
     void drawMeters(juce::Graphics& g, juce::Rectangle<float> area);
+    void drawFloatingPill(juce::Graphics& g, juce::Rectangle<float> pill);
 
     float freqToX(float freq, juce::Rectangle<float> area) const;
     float xToFreq(float x, juce::Rectangle<float> area) const;
@@ -30,6 +39,7 @@ private:
     void selectBand(int band);
 
     LoboEQ4AudioProcessor& audioProcessor;
+    LoboLookAndFeel loboLnf;
     int selectedBand = 0;
     int draggingBand = -1;
     bool hasSignal = false;
@@ -42,7 +52,7 @@ private:
     juce::Slider freqSlider, gainSlider, qSlider;
     juce::Label freqLabel, gainLabel, qLabel;
     juce::ComboBox typeBox;
-    juce::ToggleButton activeButton { "ON" };
+    juce::ToggleButton activeButton { "" };
     juce::TextButton prevBandBtn { "<" }, nextBandBtn { ">" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt;

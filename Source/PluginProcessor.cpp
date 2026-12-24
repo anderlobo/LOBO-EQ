@@ -24,7 +24,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
         auto prefix = "band" + juce::String(i) + "_";
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "freq", "Band " + juce::String(i + 1) + " Freq",
-            juce::NormalisableRange<float>(20.0f, 20000.0f, 0.1f, 0.25f), 1000.0f));
+            juce::NormalisableRange<float>(10.0f, 30000.0f, 0.1f, 0.25f), 1000.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "gain", "Band " + juce::String(i + 1) + " Gain",
             juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
@@ -34,6 +34,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "dyn", "Band " + juce::String(i + 1) + " Dyn",
             juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            prefix + "atk", "Band " + juce::String(i + 1) + " Attack",
+            juce::NormalisableRange<float>(1.0f, 200.0f, 0.5f, 0.4f), 15.0f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            prefix + "rel", "Band " + juce::String(i + 1) + " Release",
+            juce::NormalisableRange<float>(10.0f, 1000.0f, 1.0f, 0.4f), 120.0f));
         params.push_back(std::make_unique<juce::AudioParameterBool>(
             prefix + "created", "Band " + juce::String(i + 1) + " Created", false));
         params.push_back(std::make_unique<juce::AudioParameterBool>(
@@ -95,6 +101,8 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         float gainDb = apvts.getRawParameterValue(prefix + "gain")->load();
         float q = apvts.getRawParameterValue(prefix + "q")->load();
         float dynRange = apvts.getRawParameterValue(prefix + "dyn")->load();
+        float atkMs = apvts.getRawParameterValue(prefix + "atk")->load();
+        float relMs = apvts.getRawParameterValue(prefix + "rel")->load();
         int type = static_cast<int>(apvts.getRawParameterValue(prefix + "type")->load());
         int slopeIdx = static_cast<int>(apvts.getRawParameterValue(prefix + "slope")->load());
         int numStages = slopeIndexToStages(slopeIdx);
@@ -104,13 +112,17 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         {
             detectorBuffer.copyFrom(0, 0, buffer, 0, 0, numSamples);
             *detectorFilters[i].coefficients = *juce::dsp::IIR::Coefficients<float>::makeBandPass(
-                currentSampleRate, freq, juce::jlimit(0.3f, 8.0f, q));
+                currentSampleRate, freq, juce::jlimit(0.5f, 10.0f, q * 1.5f));
             juce::dsp::AudioBlock<float> detBlock(detectorBuffer.getArrayOfWritePointers(), 1, size_t(numSamples));
             juce::dsp::ProcessContextReplacing<float> detCtx(detBlock);
             detectorFilters[i].process(detCtx);
 
             float bandPeak = detectorBuffer.getRMSLevel(0, 0, numSamples);
-            envState[i] = envState[i] * 0.85f + bandPeak * 0.15f;
+            float atkC = std::exp(-float(numSamples) / float(currentSampleRate * (atkMs * 0.001f)));
+            float relC = std::exp(-float(numSamples) / float(currentSampleRate * (relMs * 0.001f)));
+            envState[i] = (bandPeak > envState[i]) ? (envState[i] * atkC + bandPeak * (1.0f - atkC))
+                                                   : (envState[i] * relC + bandPeak * (1.0f - relC));
+
             float envDb = juce::Decibels::gainToDecibels(envState[i], -60.0f);
             float over = juce::jlimit(0.0f, 1.0f, (envDb + 30.0f) / 24.0f);
             dynOffset = dynRange * over;
@@ -119,11 +131,12 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
 
         float totalGainDb = juce::jlimit(-24.0f, 24.0f, gainDb + dynOffset);
         float stageGainLin = juce::Decibels::decibelsToGain(totalGainDb / float(numStages));
+        float cutQ = (numStages > 1) ? 0.7071f : q;
 
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         if (solo == i)
         {
-            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, freq, juce::jmax(0.5f, q));
+            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, freq, juce::jmax(0.1f, q));
             *filters[i][0].state = *coeffs;
         }
         else
@@ -132,8 +145,8 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
             {
                 case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(currentSampleRate, freq, q, stageGainLin); break;
                 case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(currentSampleRate, freq, q, stageGainLin); break;
-                case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, freq, q); break;
-                case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, freq, q); break;
+                case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, freq, cutQ); break;
+                case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, freq, cutQ); break;
                 default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, freq, q, stageGainLin); break;
             }
             for (int s = 0; s < numStages; ++s)

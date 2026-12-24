@@ -47,7 +47,8 @@ private:
     int draggingBand = -1;
     bool showBandPanel = false;
     bool hasSignal = false;
-    float meterL = 0.0f, meterR = 0.0f;
+    float meterL = 0.0f, meterR = 0.0f, displayMeterDb = -99.0f;
+    int meterTextCounter = 0;
 
     juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect;
 
@@ -56,13 +57,13 @@ private:
     std::array<float, LoboEQ4AudioProcessor::fftSize * 2> fftWork {};
     std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {};
 
-    juce::Slider freqSlider, gainSlider, qSlider, dynSlider;
-    juce::Label freqLabel, gainLabel, qLabel, dynLabel;
+    juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider;
+    juce::Label freqLabel, gainLabel, qLabel, dynLabel, atkLabel, relLabel;
     juce::ComboBox typeBox, slopeBox;
     juce::ToggleButton bypassButton { "BYP" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
 

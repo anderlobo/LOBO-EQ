@@ -51,10 +51,13 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     setLookAndFeel(&loboLnf);
     setSize(1060, 640);
 
-    auto setupKnob = [](juce::Slider& s, juce::Label& l, const juce::String& text)
+    auto setupKnob = [](juce::Slider& s, juce::Label& l, const juce::String& text, const juce::String& suffix)
     {
         s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-        s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 52, 14);
+        s.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+        s.setColour(juce::Slider::textBoxTextColourId, juce::Colours::white.withAlpha(0.85f));
+        s.setTextValueSuffix(suffix);
         s.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffeab308));
         l.setText(text, juce::dontSendNotification);
         l.setJustificationType(juce::Justification::centred);
@@ -62,18 +65,25 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         l.setColour(juce::Label::textColourId, juce::Colour(0xff9ca3af));
     };
 
-    setupKnob(freqSlider, freqLabel, "FREQ");
-    setupKnob(gainSlider, gainLabel, "GAIN");
-    setupKnob(qSlider, qLabel, "Q");
-    setupKnob(dynSlider, dynLabel, "DYN");
+    setupKnob(freqSlider, freqLabel, "FREQ", " Hz");
+    setupKnob(gainSlider, gainLabel, "GAIN", " dB");
+    setupKnob(qSlider, qLabel, "Q", "");
+    setupKnob(dynSlider, dynLabel, "DYN", " dB");
+    setupKnob(atkSlider, atkLabel, "ATK", " ms");
+    setupKnob(relSlider, relLabel, "REL", " ms");
+
     gainSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffef4444));
     qSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff6b7280));
     dynSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
+    atkSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
+    relSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
 
     addAndMakeVisible(freqSlider); addAndMakeVisible(freqLabel);
     addAndMakeVisible(gainSlider); addAndMakeVisible(gainLabel);
     addAndMakeVisible(qSlider);    addAndMakeVisible(qLabel);
     addAndMakeVisible(dynSlider);  addAndMakeVisible(dynLabel);
+    addAndMakeVisible(atkSlider);  addAndMakeVisible(atkLabel);
+    addAndMakeVisible(relSlider);  addAndMakeVisible(relLabel);
 
     typeBox.addItemList({ "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut" }, 1);
     typeBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
@@ -97,6 +107,8 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(0.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(15.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(120.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
         if (audioProcessor.soloBand.load() == selectedBand)
@@ -130,6 +142,8 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
     gainSlider.setVisible(visible); gainLabel.setVisible(visible);
     qSlider.setVisible(visible);    qLabel.setVisible(visible);
     dynSlider.setVisible(visible);  dynLabel.setVisible(visible);
+    atkSlider.setVisible(visible);  atkLabel.setVisible(visible);
+    relSlider.setVisible(visible);  relLabel.setVisible(visible);
     typeBox.setVisible(visible);
     slopeBox.setVisible(visible);
     bypassButton.setVisible(visible);
@@ -142,12 +156,15 @@ void LoboEQ4AudioProcessorEditor::selectBand(int band)
     selectedBand = juce::jlimit(0, LoboEQ4AudioProcessor::numBands - 1, band);
     auto prefix = "band" + juce::String(selectedBand) + "_";
 
-    freqAtt.reset(); gainAtt.reset(); qAtt.reset(); dynAtt.reset(); typeAtt.reset(); slopeAtt.reset(); bypassAtt.reset();
+    freqAtt.reset(); gainAtt.reset(); qAtt.reset(); dynAtt.reset(); atkAtt.reset(); relAtt.reset();
+    typeAtt.reset(); slopeAtt.reset(); bypassAtt.reset();
 
     freqAtt   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "freq", freqSlider);
     gainAtt   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "gain", gainSlider);
     qAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "q", qSlider);
     dynAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "dyn", dynSlider);
+    atkAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "atk", atkSlider);
+    relAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "rel", relSlider);
     typeAtt   = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "type", typeBox);
     slopeAtt  = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "slope", slopeBox);
     bypassAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "bypassed", bypassButton);
@@ -162,6 +179,12 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
     float rawR = juce::jlimit(0.0f, 1.0f, audioProcessor.outPeakR.load());
     meterL = (rawL > meterL) ? rawL : meterL * 0.90f;
     meterR = (rawR > meterR) ? rawR : meterR * 0.90f;
+
+    if (++meterTextCounter >= 5)
+    {
+        meterTextCounter = 0;
+        displayMeterDb = juce::Decibels::gainToDecibels(juce::jmax(meterL, meterR), -99.0f);
+    }
 
     if (audioProcessor.nextFFTBlockReady.load())
     {
@@ -187,14 +210,14 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
 
 float LoboEQ4AudioProcessorEditor::freqToX(float freq, juce::Rectangle<float> area) const
 {
-    float norm = (std::log10(juce::jlimit(20.0f, 20000.0f, freq)) - std::log10(20.0f)) / (std::log10(20000.0f) - std::log10(20.0f));
+    float norm = (std::log10(juce::jlimit(10.0f, 30000.0f, freq)) - std::log10(10.0f)) / (std::log10(30000.0f) - std::log10(10.0f));
     return area.getX() + norm * area.getWidth();
 }
 
 float LoboEQ4AudioProcessorEditor::xToFreq(float x, juce::Rectangle<float> area) const
 {
     float norm = juce::jlimit(0.0f, 1.0f, (x - area.getX()) / area.getWidth());
-    return 20.0f * std::pow(1000.0f, norm);
+    return 10.0f * std::pow(3000.0f, norm);
 }
 
 float LoboEQ4AudioProcessorEditor::dbToY(float db, juce::Rectangle<float> area) const
@@ -224,8 +247,8 @@ void LoboEQ4AudioProcessorEditor::drawWolfLogo(juce::Graphics& g, juce::Rectangl
 
 void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<float> area)
 {
-    const std::array<float, 10> freqs { 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 };
-    const std::array<const char*, 10> labels { "20", "50", "100", "200", "500", "1k", "2k", "5k", "10k", "20k" };
+    const std::array<float, 12> freqs { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000 };
+    const std::array<const char*, 12> labels { "10", "20", "50", "100", "200", "500", "1k", "2k", "5k", "10k", "20k", "30k" };
 
     g.setFont(juce::FontOptions(11.0f));
     for (size_t i = 0; i < freqs.size(); ++i)
@@ -268,7 +291,7 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
     for (size_t i = 1; i < scopeData.size(); ++i)
     {
         float freq = float(i) * float(sr) / float(LoboEQ4AudioProcessor::fftSize);
-        if (freq < 20.0f || freq > 20000.0f) continue;
+        if (freq < 10.0f || freq > 30000.0f) continue;
         float x = freqToX(freq, area);
         float y = juce::jmap(scopeData[i], 0.0f, 1.0f, area.getBottom(), area.getY());
         p.lineTo(x, y);
@@ -321,14 +344,15 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
 
         float totalBandGain = bypassed ? gain : juce::jlimit(-24.0f, 24.0f, gain + dynOffset);
         float stageGainLin = juce::Decibels::decibelsToGain(totalBandGain / float(numStages));
+        float cutQ = (numStages > 1) ? 0.7071f : q;
 
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         switch (type)
         {
             case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, freq, q, stageGainLin); break;
             case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, freq, q, stageGainLin); break;
-            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, freq, q); break;
-            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, freq, q); break;
+            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, freq, cutQ); break;
+            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, freq, cutQ); break;
             default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, freq, q, stageGainLin); break;
         }
 
@@ -459,9 +483,7 @@ void LoboEQ4AudioProcessorEditor::drawMeters(juce::Graphics& g, juce::Rectangle<
     drawBar(meterL, area.getX() + 3);
     drawBar(meterR, area.getX() + 10);
 
-    float peak = juce::jmax(meterL, meterR);
-    float db = juce::Decibels::gainToDecibels(peak, -99.0f);
-    juce::String dbText = (db <= -90.0f) ? "-inf" : juce::String(db, 1);
+    juce::String dbText = (displayMeterDb <= -90.0f) ? "-inf" : juce::String(displayMeterDb, 1);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(9.0f));
     g.drawText(dbText, int(area.getX() - 6), int(area.getBottom() - 14), int(area.getWidth() + 12), 14, juce::Justification::centred);
@@ -521,7 +543,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
     if (showBandPanel)
     {
-        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 250), float(getHeight() - 138), 500.0f, 96.0f);
+        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 310), float(getHeight() - 142), 620.0f, 100.0f);
         drawFloatingPill(g, pill);
     }
 
@@ -537,26 +559,32 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 void LoboEQ4AudioProcessorEditor::resized()
 {
     int cx = getWidth() / 2;
-    int py = getHeight() - 124;
+    int py = getHeight() - 128;
 
-    bypassButton.setBounds(cx - 232, py + 2, 52, 22);
-    typeBox.setBounds(cx - 232, py + 28, 96, 22);
-    slopeBox.setBounds(cx - 232, py + 54, 96, 22);
+    bypassButton.setBounds(cx - 292, py + 4, 52, 22);
+    typeBox.setBounds(cx - 292, py + 30, 96, 22);
+    slopeBox.setBounds(cx - 292, py + 56, 96, 22);
 
-    freqSlider.setBounds(cx - 124, py + 2, 56, 56);
-    freqLabel.setBounds(cx - 124, py + 58, 56, 14);
+    freqSlider.setBounds(cx - 184, py + 2, 58, 62);
+    freqLabel.setBounds(cx - 184, py + 64, 58, 12);
 
-    gainSlider.setBounds(cx - 58, py - 8, 70, 68);
-    gainLabel.setBounds(cx - 58, py + 60, 70, 14);
+    gainSlider.setBounds(cx - 118, py - 6, 68, 70);
+    gainLabel.setBounds(cx - 118, py + 64, 68, 12);
 
-    qSlider.setBounds(cx + 20, py + 2, 56, 56);
-    qLabel.setBounds(cx + 20, py + 58, 56, 14);
+    qSlider.setBounds(cx - 42, py + 2, 58, 62);
+    qLabel.setBounds(cx - 42, py + 64, 58, 12);
 
-    dynSlider.setBounds(cx + 84, py + 2, 56, 56);
-    dynLabel.setBounds(cx + 84, py + 58, 56, 14);
+    dynSlider.setBounds(cx + 22, py + 2, 58, 62);
+    dynLabel.setBounds(cx + 22, py + 64, 58, 12);
 
-    soloBandBtn.setBounds(cx + 156, py + 10, 28, 24);
-    deleteBandBtn.setBounds(cx + 192, py + 10, 28, 24);
+    atkSlider.setBounds(cx + 86, py + 2, 58, 62);
+    atkLabel.setBounds(cx + 86, py + 64, 58, 12);
+
+    relSlider.setBounds(cx + 150, py + 2, 58, 62);
+    relLabel.setBounds(cx + 150, py + 64, 58, 12);
+
+    soloBandBtn.setBounds(cx + 220, py + 10, 28, 24);
+    deleteBandBtn.setBounds(cx + 256, py + 10, 28, 24);
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
@@ -635,16 +663,21 @@ void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
     auto area = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(84);
     if (!area.contains(e.position)) return;
 
+    float f = xToFreq(e.position.x, area);
+    float initType = (f <= 30.0f) ? 3.0f : (f >= 20000.0f ? 4.0f : 0.0f);
+
     for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {
         auto prefix = "band" + juce::String(b) + "_";
         if (audioProcessor.apvts.getRawParameterValue(prefix + "created")->load() < 0.5f)
         {
-            if (auto* p = audioProcessor.apvts.getParameter(prefix + "freq"))     p->setValueNotifyingHost(p->convertTo0to1(xToFreq(e.position.x, area)));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "freq"))     p->setValueNotifyingHost(p->convertTo0to1(f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(yToDb(e.position.y, area)));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
-            if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(15.0f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(120.0f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(p->convertTo0to1(initType));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "created"))  p->setValueNotifyingHost(1.0f);

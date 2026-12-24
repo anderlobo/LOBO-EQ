@@ -26,6 +26,7 @@ public:
 
 private:
     void timerCallback() override;
+    void setBandPanelVisible(bool visible);
     void drawWolfLogo(juce::Graphics& g, juce::Rectangle<float> bounds);
     void drawGrid(juce::Graphics& g, juce::Rectangle<float> area);
     void drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area);
@@ -43,7 +44,9 @@ private:
     LoboLookAndFeel loboLnf;
     int selectedBand = 0;
     int draggingBand = -1;
+    bool showBandPanel = false;
     bool hasSignal = false;
+    float meterL = 0.0f, meterR = 0.0f;
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };
@@ -52,12 +55,12 @@ private:
 
     juce::Slider freqSlider, gainSlider, qSlider, dynSlider;
     juce::Label freqLabel, gainLabel, qLabel, dynLabel;
-    juce::ComboBox typeBox;
+    juce::ComboBox typeBox, slopeBox;
     juce::ToggleButton bypassButton { "BYP" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" }, prevBandBtn { "<" }, nextBandBtn { ">" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessorEditor)

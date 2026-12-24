@@ -8,6 +8,7 @@ class LoboEQ4AudioProcessor : public juce::AudioProcessor
 {
 public:
     static constexpr int numBands = 12;
+    static constexpr int maxSlopeStages = 8;
     static constexpr int fftOrder = 11;
     static constexpr int fftSize = 1 << fftOrder;
 
@@ -38,6 +39,7 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     double getCurrentSampleRate() const { return currentSampleRate; }
+    static int slopeIndexToStages(int idx);
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -52,7 +54,7 @@ private:
     void updateFilters(const juce::AudioBuffer<float>& buffer);
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
-    std::array<Filter, numBands> filters;
+    std::array<std::array<Filter, maxSlopeStages>, numBands> filters;
     std::array<float, numBands> envState {};
 
     std::array<float, fftSize> fifo {};

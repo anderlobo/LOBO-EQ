@@ -8,6 +8,7 @@ namespace
         juce::Colour(0xfff97316), juce::Colour(0xffec4899), juce::Colour(0xff6366f1), juce::Colour(0xff14b8a6),
         juce::Colour(0xfffacc15), juce::Colour(0xffa855f7), juce::Colour(0xff0ea5e9), juce::Colour(0xff22c55e)
     };
+    const std::array<float, 6> slopeDefaultQ { 0.75f, 0.71f, 0.65f, 0.58f, 0.50f, 0.45f };
 }
 
 void LoboLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
@@ -83,6 +84,13 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     slopeBox.addItemList({ "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1);
     slopeBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
     slopeBox.setColour(juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha(0.1f));
+    slopeBox.onChange = [this]
+    {
+        int idx = juce::jlimit(0, 5, slopeBox.getSelectedItemIndex());
+        auto prefix = "band" + juce::String(selectedBand) + "_";
+        if (auto* qParam = audioProcessor.apvts.getParameter(prefix + "q"))
+            qParam->setValueNotifyingHost(qParam->convertTo0to1(slopeDefaultQ[size_t(idx)]));
+    };
     addAndMakeVisible(slopeBox);
 
     addAndMakeVisible(bypassButton);
@@ -95,7 +103,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "created"))  p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(0.0f));
-        if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.79f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
@@ -290,6 +298,20 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
     std::vector<float> totalDb(size_t(numPts), 0.0f);
     bool anyActive = false;
 
+    int solo = audioProcessor.soloBand.load();
+    if (solo >= 0 && solo < LoboEQ4AudioProcessor::numBands)
+    {
+        auto prefix = "band" + juce::String(solo) + "_";
+        float sFreq = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
+        float sQ = juce::jmax(0.5f, audioProcessor.apvts.getRawParameterValue(prefix + "q")->load());
+        float fLow = sFreq / std::pow(2.0f, 0.5f / sQ);
+        float fHigh = sFreq * std::pow(2.0f, 0.5f / sQ);
+        float x1 = freqToX(fLow, area);
+        float x2 = freqToX(fHigh, area);
+        g.setColour(bandColours[solo].withAlpha(0.14f));
+        g.fillRect(x1, area.getY(), x2 - x1, area.getHeight());
+    }
+
     for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {
         auto prefix = "band" + juce::String(b) + "_";
@@ -303,19 +325,19 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         float dynOffset = audioProcessor.currentDynOffsetDb[b].load();
         int type = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "type")->load());
         int slopeIdx = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "slope")->load());
-        int numStages = (type == 3 || type == 4) ? LoboEQ4AudioProcessor::slopeIndexToStages(slopeIdx) : 1;
+        int numStages = LoboEQ4AudioProcessor::slopeIndexToStages(slopeIdx);
 
         float totalBandGain = bypassed ? gain : juce::jlimit(-24.0f, 24.0f, gain + dynOffset);
-        float gainLin = juce::Decibels::decibelsToGain(totalBandGain);
+        float stageGainLin = juce::Decibels::decibelsToGain(totalBandGain / float(numStages));
 
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         switch (type)
         {
-            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, freq, q, gainLin); break;
-            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, freq, q, gainLin); break;
+            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, freq, q, stageGainLin); break;
+            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, freq, q, stageGainLin); break;
             case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, freq, q); break;
             case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, freq, q); break;
-            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, freq, q, gainLin); break;
+            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, freq, q, stageGainLin); break;
         }
 
         juce::Path curve, fill;
@@ -324,8 +346,7 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         {
             float px = float(idx * 3);
             float f = xToFreq(area.getX() + px, area);
-            double mag = coeffs->getMagnitudeForFrequency(f, sr);
-            if (numStages > 1) mag = std::pow(mag, double(numStages));
+            double mag = std::pow(coeffs->getMagnitudeForFrequency(f, sr), double(numStages));
             float db = juce::Decibels::gainToDecibels(float(mag), -15.0f);
             if (!bypassed)
             {
@@ -498,6 +519,24 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
                                             : dbToY(audioProcessor.apvts.getRawParameterValue(prefix + "gain")->load(), area);
         if (e.position.getDistanceFrom({ bx, by }) < 16.0f)
         {
+            if (e.mods.isAltDown())
+            {
+                if (auto* bp = audioProcessor.apvts.getParameter(prefix + "bypassed"))
+                    bp->setValueNotifyingHost(bp->getValue() > 0.5f ? 0.0f : 1.0f);
+                repaint();
+                return;
+            }
+            if (e.mods.isCtrlDown())
+            {
+                int curSlope = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "slope")->load());
+                int nextSlope = (curSlope + 1) % 6;
+                if (auto* sp = audioProcessor.apvts.getParameter(prefix + "slope"))
+                    sp->setValueNotifyingHost(sp->convertTo0to1(float(nextSlope)));
+                if (auto* qp = audioProcessor.apvts.getParameter(prefix + "q"))
+                    qp->setValueNotifyingHost(qp->convertTo0to1(slopeDefaultQ[size_t(nextSlope)]));
+                repaint();
+                return;
+            }
             draggingBand = b;
             selectBand(b);
             setBandPanelVisible(true);
@@ -536,7 +575,7 @@ void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
         {
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "freq"))     p->setValueNotifyingHost(p->convertTo0to1(xToFreq(e.position.x, area)));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(yToDb(e.position.y, area)));
-            if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.79f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);

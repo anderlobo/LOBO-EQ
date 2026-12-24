@@ -44,13 +44,16 @@ public:
     std::array<float, fftSize> fftData {};
     std::atomic<bool> nextFFTBlockReady { false };
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
+    std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
+    std::atomic<int> soloBand { -1 };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    void updateFilters();
+    void updateFilters(const juce::AudioBuffer<float>& buffer);
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
     std::array<Filter, numBands> filters;
+    std::array<float, numBands> envState {};
 
     std::array<float, fftSize> fifo {};
     int fifoIndex = 0;

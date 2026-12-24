@@ -22,6 +22,7 @@ public:
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent&) override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
     void timerCallback() override;
@@ -49,15 +50,15 @@ private:
     std::array<float, LoboEQ4AudioProcessor::fftSize * 2> fftWork {};
     std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {};
 
-    juce::Slider freqSlider, gainSlider, qSlider;
-    juce::Label freqLabel, gainLabel, qLabel;
+    juce::Slider freqSlider, gainSlider, qSlider, dynSlider;
+    juce::Label freqLabel, gainLabel, qLabel, dynLabel;
     juce::ComboBox typeBox;
-    juce::ToggleButton activeButton { "" };
-    juce::TextButton prevBandBtn { "<" }, nextBandBtn { ">" };
+    juce::ToggleButton bypassButton { "BYP" };
+    juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" }, prevBandBtn { "<" }, nextBandBtn { ">" };
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> activeAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessorEditor)
 };

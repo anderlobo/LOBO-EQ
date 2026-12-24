@@ -12,27 +12,24 @@ LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
 juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
-    const std::array<float, numBands> defaultFreqs { 85.0f, 350.0f, 1800.0f, 7500.0f };
-    const std::array<float, numBands> defaultGains { 3.5f, 0.0f, 0.0f, 1.5f };
 
     for (int i = 0; i < numBands; ++i)
     {
         auto prefix = "band" + juce::String(i) + "_";
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "freq", "Band " + juce::String(i + 1) + " Freq",
-            juce::NormalisableRange<float>(20.0f, 20000.0f, 0.1f, 0.25f), defaultFreqs[i]));
+            juce::NormalisableRange<float>(20.0f, 20000.0f, 0.1f, 0.25f), 1000.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "gain", "Band " + juce::String(i + 1) + " Gain",
-            juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), defaultGains[i]));
+            juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "q", "Band " + juce::String(i + 1) + " Q",
             juce::NormalisableRange<float>(0.1f, 12.0f, 0.01f, 0.4f), 1.0f));
         params.push_back(std::make_unique<juce::AudioParameterBool>(
-            prefix + "active", "Band " + juce::String(i + 1) + " Active", true));
+            prefix + "active", "Band " + juce::String(i + 1) + " Active", false));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
             prefix + "type", "Band " + juce::String(i + 1) + " Type",
-            juce::StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut" },
-            i == 3 ? 2 : 0));
+            juce::StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut" }, 0));
     }
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(

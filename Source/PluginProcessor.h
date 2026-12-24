@@ -7,7 +7,7 @@
 class LoboEQ4AudioProcessor : public juce::AudioProcessor
 {
 public:
-    static constexpr int numBands = 4;
+    static constexpr int numBands = 12;
     static constexpr int fftOrder = 11;
     static constexpr int fftSize = 1 << fftOrder;
 
@@ -36,6 +36,8 @@ public:
 
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
+
+    double getCurrentSampleRate() const { return currentSampleRate; }
 
     juce::AudioProcessorValueTreeState apvts;
 

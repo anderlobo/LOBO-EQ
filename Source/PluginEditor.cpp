@@ -3,11 +3,10 @@
 
 namespace
 {
-    const std::array<juce::Colour, 4> bandColours {
-        juce::Colour(0xffeab308), // Amarillo
-        juce::Colour(0xffc026d3), // Púrpura
-        juce::Colour(0xff38bdf8), // Azul
-        juce::Colour(0xff10b981)  // Verde
+    const std::array<juce::Colour, 12> bandColours {
+        juce::Colour(0xffeab308), juce::Colour(0xffc026d3), juce::Colour(0xff38bdf8), juce::Colour(0xff10b981),
+        juce::Colour(0xfff97316), juce::Colour(0xffec4899), juce::Colour(0xff6366f1), juce::Colour(0xff14b8a6),
+        juce::Colour(0xfffacc15), juce::Colour(0xffa855f7), juce::Colour(0xff0ea5e9), juce::Colour(0xff22c55e)
     };
 }
 
@@ -43,16 +42,16 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     addAndMakeVisible(prevBandBtn);
     addAndMakeVisible(nextBandBtn);
 
-    prevBandBtn.onClick = [this] { selectBand((selectedBand + 3) % 4); };
-    nextBandBtn.onClick = [this] { selectBand((selectedBand + 1) % 4); };
+    prevBandBtn.onClick = [this] { selectBand((selectedBand + LoboEQ4AudioProcessor::numBands - 1) % LoboEQ4AudioProcessor::numBands); };
+    nextBandBtn.onClick = [this] { selectBand((selectedBand + 1) % LoboEQ4AudioProcessor::numBands); };
 
-    selectBand(1);
+    selectBand(0);
     startTimerHz(30);
 }
 
 void LoboEQ4AudioProcessorEditor::selectBand(int band)
 {
-    selectedBand = juce::jlimit(0, 3, band);
+    selectedBand = juce::jlimit(0, LoboEQ4AudioProcessor::numBands - 1, band);
     auto prefix = "band" + juce::String(selectedBand) + "_";
 
     freqAtt.reset(); gainAtt.reset(); qAtt.reset(); typeAtt.reset(); activeAtt.reset();
@@ -77,11 +76,15 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         window.multiplyWithWindowingTable(fftWork.data(), LoboEQ4AudioProcessor::fftSize);
         forwardFFT.performFrequencyOnlyForwardTransform(fftWork.data());
 
+        float maxVal = 0.0f;
         for (size_t i = 0; i < scopeData.size(); ++i)
         {
             float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), -100.0f);
-            scopeData[i] = scopeData[i] * 0.7f + juce::jmap(db, -100.0f, 0.0f, 0.0f, 1.0f) * 0.3f;
+            float norm = juce::jmap(db, -100.0f, 0.0f, 0.0f, 1.0f);
+            scopeData[i] = scopeData[i] * 0.7f + norm * 0.3f;
+            maxVal = juce::jmax(maxVal, scopeData[i]);
         }
+        hasSignal = (maxVal > 0.005f);
         audioProcessor.nextFFTBlockReady.store(false);
     }
     repaint();
@@ -154,11 +157,14 @@ void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<fl
 
 void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area)
 {
+    if (!hasSignal) return;
+
     juce::Path p;
     p.startNewSubPath(area.getX(), area.getBottom());
+    double sr = audioProcessor.getCurrentSampleRate();
     for (size_t i = 1; i < scopeData.size(); ++i)
     {
-        float freq = float(i) * 44100.0f / float(LoboEQ4AudioProcessor::fftSize);
+        float freq = float(i) * float(sr) / float(LoboEQ4AudioProcessor::fftSize);
         if (freq < 20.0f || freq > 20000.0f) continue;
         float x = freqToX(freq, area);
         float y = juce::jmap(scopeData[i], 0.0f, 1.0f, area.getBottom(), area.getY());
@@ -176,35 +182,54 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
 void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangle<float> area)
 {
     float zeroY = dbToY(0.0f, area);
+    double sr = audioProcessor.getCurrentSampleRate();
 
-    for (int b = 0; b < 4; ++b)
+    for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {
         auto prefix = "band" + juce::String(b) + "_";
+        bool active = audioProcessor.apvts.getRawParameterValue(prefix + "active")->load() > 0.5f;
+        if (!active) continue;
+
         float freq = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
         float gain = audioProcessor.apvts.getRawParameterValue(prefix + "gain")->load();
         float q = audioProcessor.apvts.getRawParameterValue(prefix + "q")->load();
-        bool active = audioProcessor.apvts.getRawParameterValue(prefix + "active")->load() > 0.5f;
+        int type = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "type")->load());
 
-        float bx = freqToX(freq, area);
-        float by = dbToY(gain, area);
+        float gainLin = juce::Decibels::decibelsToGain(gain);
+        juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
+        switch (type)
+        {
+            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, freq, q, gainLin); break;
+            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, freq, q, gainLin); break;
+            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, freq, q); break;
+            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, freq, q); break;
+            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, freq, q, gainLin); break;
+        }
 
         juce::Path curve;
-        curve.startNewSubPath(area.getX(), zeroY);
-        for (int px = 0; px <= int(area.getWidth()); px += 4)
+        juce::Path fill;
+        fill.startNewSubPath(area.getX(), zeroY);
+        for (int px = 0; px <= int(area.getWidth()); px += 3)
         {
             float f = xToFreq(area.getX() + px, area);
-            float dist = std::log2(f / freq);
-            float bell = gain * std::exp(-(dist * dist) * q * 1.8f);
-            curve.lineTo(area.getX() + px, dbToY(bell, area));
+            double mag = coeffs->getMagnitudeForFrequency(f, sr);
+            float db = juce::Decibels::gainToDecibels(float(mag), -18.0f);
+            float y = dbToY(db, area);
+            if (px == 0) curve.startNewSubPath(area.getX() + px, y);
+            else         curve.lineTo(area.getX() + px, y);
+            fill.lineTo(area.getX() + px, y);
         }
-        curve.lineTo(area.getRight(), zeroY);
+        fill.lineTo(area.getRight(), zeroY);
+        fill.closeSubPath();
 
-        auto col = bandColours[b].withAlpha(active ? 1.0f : 0.3f);
-        g.setColour(col.withAlpha(active ? 0.18f : 0.05f));
-        g.fillPath(curve);
+        auto col = bandColours[b];
+        g.setColour(col.withAlpha(0.18f));
+        g.fillPath(fill);
         g.setColour(col);
         g.strokePath(curve, juce::PathStrokeType(b == selectedBand ? 2.2f : 1.3f));
 
+        float bx = freqToX(freq, area);
+        float by = (type == 3 || type == 4) ? zeroY : dbToY(gain, area);
         g.setColour(col.withAlpha(0.35f));
         g.fillEllipse(bx - 10, by - 10, 20, 20);
         g.setColour(col);
@@ -238,7 +263,6 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 {
     g.fillAll(juce::Colour(0xff121317));
 
-    // Top bar
     g.setColour(juce::Colour(0xff1a1c22));
     g.fillRect(0, 0, getWidth(), 44);
     drawWolfLogo(g, { 16.0f, 10.0f, 24.0f, 24.0f });
@@ -255,14 +279,12 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     drawEQCurves(g, graphArea);
     drawMeters(g, { float(getWidth() - 26), graphArea.getY(), 18.0f, graphArea.getHeight() });
 
-    // Floating band inspector pill
     auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 220), float(getHeight() - 134), 440.0f, 92.0f);
     g.setColour(juce::Colour(0xff1e2028).withAlpha(0.95f));
     g.fillRoundedRectangle(pill, 16.0f);
     g.setColour(juce::Colours::white.withAlpha(0.12f));
     g.drawRoundedRectangle(pill, 16.0f, 1.0f);
 
-    // Bottom status bar
     g.setColour(juce::Colour(0xff16181d));
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af));
@@ -295,11 +317,15 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
 {
     auto area = getLocalBounds().toFloat().reduced(24, 56).withTrimmedRight(28).withTrimmedBottom(86);
     draggingBand = -1;
-    for (int b = 0; b < 4; ++b)
+    for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {
         auto prefix = "band" + juce::String(b) + "_";
+        if (audioProcessor.apvts.getRawParameterValue(prefix + "active")->load() < 0.5f) continue;
+
         float bx = freqToX(audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load(), area);
-        float by = dbToY(audioProcessor.apvts.getRawParameterValue(prefix + "gain")->load(), area);
+        int type = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "type")->load());
+        float by = (type == 3 || type == 4) ? dbToY(0.0f, area)
+                                            : dbToY(audioProcessor.apvts.getRawParameterValue(prefix + "gain")->load(), area);
         if (e.position.getDistanceFrom({ bx, by }) < 16.0f)
         {
             draggingBand = b;
@@ -319,4 +345,26 @@ void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
         fParam->setValueNotifyingHost(fParam->convertTo0to1(xToFreq(e.position.x, area)));
     if (auto* gParam = audioProcessor.apvts.getParameter(prefix + "gain"))
         gParam->setValueNotifyingHost(gParam->convertTo0to1(yToDb(e.position.y, area)));
+}
+
+void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    auto area = getLocalBounds().toFloat().reduced(24, 56).withTrimmedRight(28).withTrimmedBottom(86);
+    if (!area.contains(e.position)) return;
+
+    for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
+    {
+        auto prefix = "band" + juce::String(b) + "_";
+        if (audioProcessor.apvts.getRawParameterValue(prefix + "active")->load() < 0.5f)
+        {
+            if (auto* fParam = audioProcessor.apvts.getParameter(prefix + "freq"))
+                fParam->setValueNotifyingHost(fParam->convertTo0to1(xToFreq(e.position.x, area)));
+            if (auto* gParam = audioProcessor.apvts.getParameter(prefix + "gain"))
+                gParam->setValueNotifyingHost(gParam->convertTo0to1(yToDb(e.position.y, area)));
+            if (auto* aParam = audioProcessor.apvts.getParameter(prefix + "active"))
+                aParam->setValueNotifyingHost(1.0f);
+            selectBand(b);
+            break;
+        }
+    }
 }

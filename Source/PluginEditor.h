@@ -13,6 +13,7 @@ public:
     void resized() override;
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
 
 private:
     void timerCallback() override;
@@ -29,8 +30,9 @@ private:
     void selectBand(int band);
 
     LoboEQ4AudioProcessor& audioProcessor;
-    int selectedBand = 1;
+    int selectedBand = 0;
     int draggingBand = -1;
+    bool hasSignal = false;
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };

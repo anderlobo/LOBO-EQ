@@ -88,14 +88,17 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     addAndMakeVisible(bypassButton);
     addAndMakeVisible(deleteBandBtn);
     addAndMakeVisible(soloBandBtn);
-    addAndMakeVisible(prevBandBtn);
-    addAndMakeVisible(nextBandBtn);
 
     deleteBandBtn.onClick = [this]
     {
         auto prefix = "band" + juce::String(selectedBand) + "_";
-        if (auto* cParam = audioProcessor.apvts.getParameter(prefix + "created"))
-            cParam->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "created"))  p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.79f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
         if (audioProcessor.soloBand.load() == selectedBand)
             audioProcessor.soloBand.store(-1);
         setBandPanelVisible(false);
@@ -108,9 +111,6 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         audioProcessor.soloBand.store(cur == selectedBand ? -1 : selectedBand);
         repaint();
     };
-
-    prevBandBtn.onClick = [this] { selectBand((selectedBand + LoboEQ4AudioProcessor::numBands - 1) % LoboEQ4AudioProcessor::numBands); };
-    nextBandBtn.onClick = [this] { selectBand((selectedBand + 1) % LoboEQ4AudioProcessor::numBands); };
 
     selectBand(0);
     setBandPanelVisible(false);
@@ -135,8 +135,6 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
     bypassButton.setVisible(visible);
     deleteBandBtn.setVisible(visible);
     soloBandBtn.setVisible(visible);
-    prevBandBtn.setVisible(visible);
-    nextBandBtn.setVisible(visible);
 }
 
 void LoboEQ4AudioProcessorEditor::selectBand(int band)
@@ -177,8 +175,8 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         {
             float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), -120.0f);
             float norm = juce::jmap(db, -120.0f, 0.0f, 0.0f, 1.0f);
-            scopeData[i] = (norm > scopeData[i]) ? (scopeData[i] * 0.6f + norm * 0.4f)
-                                                 : (scopeData[i] * 0.90f);
+            scopeData[i] = (norm > scopeData[i]) ? (scopeData[i] * 0.85f + norm * 0.15f)
+                                                 : (scopeData[i] * 0.96f);
             maxVal = juce::jmax(maxVal, scopeData[i]);
         }
         hasSignal = (maxVal > 0.005f);
@@ -447,7 +445,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
     if (showBandPanel)
     {
-        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 270), float(getHeight() - 138), 540.0f, 96.0f);
+        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 250), float(getHeight() - 138), 500.0f, 96.0f);
         drawFloatingPill(g, pill);
     }
 
@@ -465,26 +463,24 @@ void LoboEQ4AudioProcessorEditor::resized()
     int cx = getWidth() / 2;
     int py = getHeight() - 124;
 
-    bypassButton.setBounds(cx - 252, py + 2, 52, 22);
-    typeBox.setBounds(cx - 252, py + 28, 96, 22);
-    slopeBox.setBounds(cx - 252, py + 54, 96, 22);
+    bypassButton.setBounds(cx - 232, py + 2, 52, 22);
+    typeBox.setBounds(cx - 232, py + 28, 96, 22);
+    slopeBox.setBounds(cx - 232, py + 54, 96, 22);
 
-    freqSlider.setBounds(cx - 142, py + 2, 56, 56);
-    freqLabel.setBounds(cx - 142, py + 58, 56, 14);
+    freqSlider.setBounds(cx - 124, py + 2, 56, 56);
+    freqLabel.setBounds(cx - 124, py + 58, 56, 14);
 
-    gainSlider.setBounds(cx - 76, py - 8, 70, 68);
-    gainLabel.setBounds(cx - 76, py + 60, 70, 14);
+    gainSlider.setBounds(cx - 58, py - 8, 70, 68);
+    gainLabel.setBounds(cx - 58, py + 60, 70, 14);
 
-    qSlider.setBounds(cx + 2, py + 2, 56, 56);
-    qLabel.setBounds(cx + 2, py + 58, 56, 14);
+    qSlider.setBounds(cx + 20, py + 2, 56, 56);
+    qLabel.setBounds(cx + 20, py + 58, 56, 14);
 
-    dynSlider.setBounds(cx + 66, py + 2, 56, 56);
-    dynLabel.setBounds(cx + 66, py + 58, 56, 14);
+    dynSlider.setBounds(cx + 84, py + 2, 56, 56);
+    dynLabel.setBounds(cx + 84, py + 58, 56, 14);
 
-    prevBandBtn.setBounds(cx + 138, py + 6, 26, 22);
-    nextBandBtn.setBounds(cx + 168, py + 6, 26, 22);
-    soloBandBtn.setBounds(cx + 138, py + 34, 26, 22);
-    deleteBandBtn.setBounds(cx + 210, py + 6, 26, 22);
+    soloBandBtn.setBounds(cx + 156, py + 10, 28, 24);
+    deleteBandBtn.setBounds(cx + 192, py + 10, 28, 24);
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
@@ -538,14 +534,14 @@ void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
         auto prefix = "band" + juce::String(b) + "_";
         if (audioProcessor.apvts.getRawParameterValue(prefix + "created")->load() < 0.5f)
         {
-            if (auto* fParam = audioProcessor.apvts.getParameter(prefix + "freq"))
-                fParam->setValueNotifyingHost(fParam->convertTo0to1(xToFreq(e.position.x, area)));
-            if (auto* gParam = audioProcessor.apvts.getParameter(prefix + "gain"))
-                gParam->setValueNotifyingHost(gParam->convertTo0to1(yToDb(e.position.y, area)));
-            if (auto* bParam = audioProcessor.apvts.getParameter(prefix + "bypassed"))
-                bParam->setValueNotifyingHost(0.0f);
-            if (auto* cParam = audioProcessor.apvts.getParameter(prefix + "created"))
-                cParam->setValueNotifyingHost(1.0f);
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "freq"))     p->setValueNotifyingHost(p->convertTo0to1(xToFreq(e.position.x, area)));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(yToDb(e.position.y, area)));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.79f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "created"))  p->setValueNotifyingHost(1.0f);
             selectBand(b);
             setBandPanelVisible(true);
             break;

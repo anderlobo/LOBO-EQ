@@ -57,7 +57,7 @@ private:
     juce::Label freqLabel, gainLabel, qLabel, dynLabel;
     juce::ComboBox typeBox, slopeBox;
     juce::ToggleButton bypassButton { "BYP" };
-    juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" }, prevBandBtn { "<" }, nextBandBtn { ">" };
+    juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt;

@@ -55,6 +55,8 @@ private:
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
     std::array<std::array<Filter, maxSlopeStages>, numBands> filters;
+    std::array<juce::dsp::IIR::Filter<float>, numBands> detectorFilters;
+    juce::AudioBuffer<float> detectorBuffer;
     std::array<float, numBands> envState {};
 
     std::array<float, fftSize> fifo {};

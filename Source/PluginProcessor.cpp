@@ -61,6 +61,12 @@ void LoboEQ4AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     for (auto& bandFilters : filters)
         for (auto& f : bandFilters)
             f.prepare(spec);
+
+    juce::dsp::ProcessSpec monoSpec { sampleRate, static_cast<juce::uint32>(samplesPerBlock), 1 };
+    for (auto& df : detectorFilters)
+        df.prepare(monoSpec);
+
+    detectorBuffer.setSize(1, samplesPerBlock);
     envState.fill(0.0f);
 }
 
@@ -73,15 +79,18 @@ bool LoboEQ4AudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) c
 
 void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer)
 {
-    float blockPeak = buffer.getMagnitude(0, 0, buffer.getNumSamples());
-    if (buffer.getNumChannels() > 1)
-        blockPeak = juce::jmax(blockPeak, buffer.getMagnitude(1, 0, buffer.getNumSamples()));
+    int numSamples = buffer.getNumSamples();
+    if (detectorBuffer.getNumSamples() < numSamples)
+        detectorBuffer.setSize(1, numSamples, false, false, true);
 
     int solo = soloBand.load();
 
     for (int i = 0; i < numBands; ++i)
     {
         auto prefix = "band" + juce::String(i) + "_";
+        bool created = apvts.getRawParameterValue(prefix + "created")->load() > 0.5f;
+        if (!created && solo != i) continue;
+
         float freq = apvts.getRawParameterValue(prefix + "freq")->load();
         float gainDb = apvts.getRawParameterValue(prefix + "gain")->load();
         float q = apvts.getRawParameterValue(prefix + "q")->load();
@@ -90,10 +99,22 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         int slopeIdx = static_cast<int>(apvts.getRawParameterValue(prefix + "slope")->load());
         int numStages = (type == 3 || type == 4) ? slopeIndexToStages(slopeIdx) : 1;
 
-        envState[i] = envState[i] * 0.85f + blockPeak * 0.15f;
-        float envDb = juce::Decibels::gainToDecibels(envState[i], -60.0f);
-        float over = juce::jlimit(0.0f, 1.0f, (envDb + 24.0f) / 24.0f);
-        float dynOffset = dynRange * over;
+        float dynOffset = 0.0f;
+        if (std::abs(dynRange) > 0.05f)
+        {
+            detectorBuffer.copyFrom(0, 0, buffer, 0, 0, numSamples);
+            *detectorFilters[i].coefficients = *juce::dsp::IIR::Coefficients<float>::makeBandPass(
+                currentSampleRate, freq, juce::jlimit(0.3f, 8.0f, q));
+            juce::dsp::AudioBlock<float> detBlock(detectorBuffer.getArrayOfWritePointers(), 1, size_t(numSamples));
+            juce::dsp::ProcessContextReplacing<float> detCtx(detBlock);
+            detectorFilters[i].process(detCtx);
+
+            float bandPeak = detectorBuffer.getRMSLevel(0, 0, numSamples);
+            envState[i] = envState[i] * 0.85f + bandPeak * 0.15f;
+            float envDb = juce::Decibels::gainToDecibels(envState[i], -60.0f);
+            float over = juce::jlimit(0.0f, 1.0f, (envDb + 30.0f) / 24.0f);
+            dynOffset = dynRange * over;
+        }
         currentDynOffsetDb[i].store(dynOffset);
 
         float totalGainDb = juce::jlimit(-24.0f, 24.0f, gainDb + dynOffset);

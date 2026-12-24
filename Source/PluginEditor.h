@@ -31,6 +31,7 @@ private:
     void drawGrid(juce::Graphics& g, juce::Rectangle<float> area);
     void drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area);
     void drawEQCurves(juce::Graphics& g, juce::Rectangle<float> area);
+    void drawNodeMiniPill(juce::Graphics& g, juce::Rectangle<float> area);
     void drawMeters(juce::Graphics& g, juce::Rectangle<float> area);
     void drawFloatingPill(juce::Graphics& g, juce::Rectangle<float> pill);
 
@@ -47,6 +48,8 @@ private:
     bool showBandPanel = false;
     bool hasSignal = false;
     float meterL = 0.0f, meterR = 0.0f;
+
+    juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect;
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };

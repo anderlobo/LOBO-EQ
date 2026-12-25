@@ -9,7 +9,7 @@ namespace
         juce::Colour(0xfffacc15), juce::Colour(0xffa855f7), juce::Colour(0xff0ea5e9), juce::Colour(0xff22c55e)
     };
     const std::array<const char*, 5> presetNames {
-        "Equalize 4", "Vocal Clarity", "Warm Master", "Sub Cut & Air", "De-Harsh"
+        "PRESETS", "Vocal Clarity", "Warm Master", "Sub Cut & Air", "De-Harsh"
     };
 }
 
@@ -605,8 +605,11 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
                 g.fillPath(dynShadow);
             }
         }
-        g.setColour(col.withAlpha(bypassed ? 0.4f : 0.85f));
-        g.strokePath(curve, juce::PathStrokeType(b == selectedBand ? 2.0f : 1.2f));
+        if (b == selectedBand && showBandPanel)
+        {
+            g.setColour(col.withAlpha(bypassed ? 0.4f : 0.85f));
+            g.strokePath(curve, juce::PathStrokeType(1.6f));
+        }
 
         float bx = freqToX(freq, area);
         float by = (type == 3 || type == 4) ? zeroY : dbToY(gain, area);
@@ -830,8 +833,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("MIDI Learn", 24, getHeight() - 28, 100, 24, juce::Justification::left);
-    g.drawText("Master", 0, getHeight() - 28, getWidth(), 24, juce::Justification::centred);
+    g.drawText("Ander El Lobo", 0, getHeight() - 28, getWidth(), 24, juce::Justification::centred);
 
     analyzerBtnRect = { float(getWidth() - 320), float(getHeight() - 28), 210.0f, 24.0f };
     juce::String anTxt = "Analyzer: ";
@@ -888,7 +890,7 @@ void LoboEQ4AudioProcessorEditor::resized()
     soloBandBtn.setBounds(cx + 242, py + 10, 28, 24);
     deleteBandBtn.setBounds(cx + 276, py + 10, 28, 24);
 
-    phaseBox.setBounds(120, getHeight() - 27, 130, 22);
+    phaseBox.setBounds(20, getHeight() - 27, 130, 22);
     outputGainSlider.setBounds(getWidth() - 84, getHeight() - 116, 68, 76);
 
     int mx = getWidth() - 258, my = getHeight() - 186;

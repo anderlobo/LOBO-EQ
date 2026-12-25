@@ -209,8 +209,8 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(0.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
-        if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(15.0f));
-        if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(120.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(5.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(80.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "density"))  p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
@@ -263,26 +263,26 @@ void LoboEQ4AudioProcessorEditor::loadPreset(int index)
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "created")) p->setValueNotifyingHost(1.0f);
     };
 
-    if (index == 1) // Vocal Clarity
+    if (index == 1)
     {
         setBand(0, 90.0f, 0.0f, 0.75f, 3);
         setBand(1, 260.0f, -2.5f, 1.4f, 0, -2.0f, 35.0f);
         setBand(2, 3200.0f, 2.0f, 1.1f, 0);
         setBand(3, 10000.0f, 2.5f, 0.7f, 2);
     }
-    else if (index == 2) // Warm Master
+    else if (index == 2)
     {
         setBand(0, 30.0f, 0.0f, 0.75f, 3);
         setBand(1, 110.0f, 1.5f, 0.7f, 1);
         setBand(2, 3500.0f, -1.2f, 1.2f, 0, -1.5f, 40.0f);
         setBand(3, 12000.0f, 1.5f, 0.7f, 2);
     }
-    else if (index == 3) // Sub Cut & Air
+    else if (index == 3)
     {
         setBand(0, 35.0f, 0.0f, 0.75f, 3);
         setBand(1, 14000.0f, 3.0f, 0.7f, 2);
     }
-    else if (index == 4) // De-Harsh
+    else if (index == 4)
     {
         setBand(0, 2800.0f, -1.0f, 2.2f, 0, -5.0f, 80.0f);
         setBand(1, 5500.0f, -1.0f, 2.5f, 0, -5.0f, 80.0f);
@@ -538,37 +538,50 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         int slopeIdx = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "slope")->load());
         int numStages = LoboEQ4AudioProcessor::slopeIndexToStages(slopeIdx);
 
+        float staticGainLin = juce::Decibels::decibelsToGain(gain / float(numStages));
         float totalBandGain = bypassed ? gain : juce::jlimit(-24.0f, 24.0f, gain + dynOffset);
-        float stageGainLin = juce::Decibels::decibelsToGain(totalBandGain / float(numStages));
+        float stageGainLin  = juce::Decibels::decibelsToGain(totalBandGain / float(numStages));
         float cutQ = (numStages > 1) ? 0.7071f : q;
 
-        juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
-        switch (type)
+        auto makeCoeffs = [&](float gLin) -> juce::dsp::IIR::Coefficients<float>::Ptr
         {
-            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, safeFreq, q, stageGainLin); break;
-            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, safeFreq, q, stageGainLin); break;
-            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, safeFreq, cutQ); break;
-            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, safeFreq, cutQ); break;
-            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, safeFreq, q, stageGainLin); break;
-        }
+            switch (type)
+            {
+                case 1: return juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, safeFreq, q, gLin);
+                case 2: return juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, safeFreq, q, gLin);
+                case 3: return juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, safeFreq, cutQ);
+                case 4: return juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, safeFreq, cutQ);
+                default: return juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, safeFreq, q, gLin);
+            }
+        };
 
-        juce::Path curve, fill;
+        auto staticCoeffs = makeCoeffs(staticGainLin);
+        auto dynCoeffs    = makeCoeffs(stageGainLin);
+
+        juce::Path curve, fill, dynShadow;
         fill.startNewSubPath(area.getX(), zeroY);
+        std::vector<float> staticYs(size_t(numPts)), dynYs(size_t(numPts));
+
         for (int idx = 0; idx < numPts; ++idx)
         {
             float px = float(idx * 3);
             float f = xToFreq(area.getX() + px, area);
-            double mag = std::pow(coeffs->getMagnitudeForFrequency(f, sr), double(numStages));
-            float db = juce::Decibels::gainToDecibels(float(mag), -15.0f);
+            double magS = std::pow(staticCoeffs->getMagnitudeForFrequency(f, sr), double(numStages));
+            double magD = std::pow(dynCoeffs->getMagnitudeForFrequency(f, sr), double(numStages));
+            float dbS = juce::Decibels::gainToDecibels(float(magS), -15.0f);
+            float dbD = juce::Decibels::gainToDecibels(float(magD), -15.0f);
+
             if (!bypassed)
             {
-                totalDb[size_t(idx)] += db;
+                totalDb[size_t(idx)] += dbD;
                 anyActive = true;
             }
-            float y = dbToY(db, area);
-            if (idx == 0) curve.startNewSubPath(area.getX() + px, y);
-            else          curve.lineTo(area.getX() + px, y);
-            fill.lineTo(area.getX() + px, y);
+            staticYs[size_t(idx)] = dbToY(dbS, area);
+            dynYs[size_t(idx)]    = dbToY(dbD, area);
+
+            if (idx == 0) curve.startNewSubPath(area.getX() + px, staticYs[0]);
+            else          curve.lineTo(area.getX() + px, staticYs[size_t(idx)]);
+            fill.lineTo(area.getX() + px, staticYs[size_t(idx)]);
         }
         fill.lineTo(area.getRight(), zeroY);
         fill.closeSubPath();
@@ -576,8 +589,21 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         auto col = bypassed ? juce::Colour(0xff6b7280) : bandColours[b];
         if (type != 3 && type != 4)
         {
-            g.setColour(col.withAlpha(bypassed ? 0.06f : 0.20f));
+            g.setColour(col.withAlpha(bypassed ? 0.06f : 0.18f));
             g.fillPath(fill);
+
+            if (!bypassed && std::abs(dynOffset) > 0.05f)
+            {
+                dynShadow.startNewSubPath(area.getX(), staticYs[0]);
+                for (int idx = 1; idx < numPts; ++idx)
+                    dynShadow.lineTo(area.getX() + float(idx * 3), staticYs[size_t(idx)]);
+                for (int idx = numPts - 1; idx >= 0; --idx)
+                    dynShadow.lineTo(area.getX() + float(idx * 3), dynYs[size_t(idx)]);
+                dynShadow.closeSubPath();
+
+                g.setColour(juce::Colour(0xff38bdf8).withAlpha(0.28f));
+                g.fillPath(dynShadow);
+            }
         }
         g.setColour(col.withAlpha(bypassed ? 0.4f : 0.85f));
         g.strokePath(curve, juce::PathStrokeType(b == selectedBand ? 2.0f : 1.2f));
@@ -990,8 +1016,8 @@ void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(yToDb(e.position.y, area)));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
-            if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(15.0f));
-            if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(120.0f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(5.0f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(80.0f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "density"))  p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "sc"))       p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(p->convertTo0to1(initType));

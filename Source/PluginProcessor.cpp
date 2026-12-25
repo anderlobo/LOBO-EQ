@@ -84,6 +84,7 @@ void LoboEQ4AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
 
     detectorBuffer.setSize(1, samplesPerBlock);
     envState.fill(0.0f);
+    smoothedDyn.fill(0.0f);
 }
 
 void LoboEQ4AudioProcessor::releaseResources() {}
@@ -163,9 +164,10 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
             float over = juce::jlimit(0.0f, 1.0f, (envDb - threshDb) / spanDb);
             dynOffset = dynRange * over;
         }
-        currentDynOffsetDb[i].store(dynOffset);
+        smoothedDyn[i] += (dynOffset - smoothedDyn[i]) * 0.25f;
+        currentDynOffsetDb[i].store(smoothedDyn[i]);
 
-        float totalGainDb = juce::jlimit(-24.0f, 24.0f, gainDb + dynOffset);
+        float totalGainDb = juce::jlimit(-24.0f, 24.0f, gainDb + smoothedDyn[i]);
         float stageGainLin = juce::Decibels::decibelsToGain(totalGainDb / float(numStages));
         float cutQ = (numStages > 1) ? 0.7071f : q;
 

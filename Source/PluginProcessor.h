@@ -58,6 +58,7 @@ private:
     std::array<juce::dsp::IIR::Filter<float>, numBands> detectorFilters;
     juce::AudioBuffer<float> detectorBuffer;
     std::array<float, numBands> envState {};
+    std::array<float, numBands> smoothedDyn {};
 
     std::array<float, fftSize> fifo {}, preFifo {}, scFifo {};
     int fifoIndex = 0, preFifoIndex = 0, scFifoIndex = 0;

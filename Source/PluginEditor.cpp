@@ -95,6 +95,12 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     slopeBox.setColour(juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha(0.1f));
     addAndMakeVisible(slopeBox);
 
+    phaseBox.addItemList({ "Zero Latency", "Natural Phase", "Linear Phase" }, 1);
+    phaseBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff1b1d24));
+    phaseBox.setColour(juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha(0.1f));
+    addAndMakeVisible(phaseBox);
+    phaseAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "phase_mode", phaseBox);
+
     addAndMakeVisible(bypassButton);
     addAndMakeVisible(deleteBandBtn);
     addAndMakeVisible(soloBandBtn);
@@ -335,6 +341,7 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
 
         bool bypassed = audioProcessor.apvts.getRawParameterValue(prefix + "bypassed")->load() > 0.5f;
         float freq = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
+        float safeFreq = juce::jmin(freq, float(sr) * 0.45f);
         float gain = audioProcessor.apvts.getRawParameterValue(prefix + "gain")->load();
         float q = audioProcessor.apvts.getRawParameterValue(prefix + "q")->load();
         float dynOffset = audioProcessor.currentDynOffsetDb[b].load();
@@ -349,11 +356,11 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         switch (type)
         {
-            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, freq, q, stageGainLin); break;
-            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, freq, q, stageGainLin); break;
-            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, freq, cutQ); break;
-            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, freq, cutQ); break;
-            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, freq, q, stageGainLin); break;
+            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, safeFreq, q, stageGainLin); break;
+            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, safeFreq, q, stageGainLin); break;
+            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, safeFreq, cutQ); break;
+            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, safeFreq, cutQ); break;
+            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, safeFreq, q, stageGainLin); break;
         }
 
         juce::Path curve, fill;
@@ -551,7 +558,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("MIDI Learn     Natural Phase   High", 24, getHeight() - 28, 300, 24, juce::Justification::left);
+    g.drawText("MIDI Learn", 24, getHeight() - 28, 100, 24, juce::Justification::left);
     g.drawText("Master", 0, getHeight() - 28, getWidth(), 24, juce::Justification::centred);
     g.drawText("Analyzer: Pre+Post+SC     100%   0.0 dB", getWidth() - 320, getHeight() - 28, 300, 24, juce::Justification::right);
 }
@@ -585,6 +592,8 @@ void LoboEQ4AudioProcessorEditor::resized()
 
     soloBandBtn.setBounds(cx + 220, py + 10, 28, 24);
     deleteBandBtn.setBounds(cx + 256, py + 10, 28, 24);
+
+    phaseBox.setBounds(120, getHeight() - 27, 130, 22);
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)

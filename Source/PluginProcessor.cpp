@@ -56,6 +56,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
         "output_gain", "Output Gain",
         juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f), 0.0f));
 
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        "phase_mode", "Phase Mode",
+        juce::StringArray { "Zero Latency", "Natural Phase", "Linear Phase" }, 1));
+
     return { params.begin(), params.end() };
 }
 
@@ -98,6 +102,7 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         if (!created && solo != i) continue;
 
         float freq = apvts.getRawParameterValue(prefix + "freq")->load();
+        float safeFreq = juce::jmin(freq, float(currentSampleRate) * 0.45f);
         float gainDb = apvts.getRawParameterValue(prefix + "gain")->load();
         float q = apvts.getRawParameterValue(prefix + "q")->load();
         float dynRange = apvts.getRawParameterValue(prefix + "dyn")->load();
@@ -112,7 +117,7 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         {
             detectorBuffer.copyFrom(0, 0, buffer, 0, 0, numSamples);
             *detectorFilters[i].coefficients = *juce::dsp::IIR::Coefficients<float>::makeBandPass(
-                currentSampleRate, freq, juce::jlimit(0.5f, 10.0f, q * 1.5f));
+                currentSampleRate, safeFreq, juce::jlimit(0.5f, 10.0f, q * 1.5f));
             juce::dsp::AudioBlock<float> detBlock(detectorBuffer.getArrayOfWritePointers(), 1, size_t(numSamples));
             juce::dsp::ProcessContextReplacing<float> detCtx(detBlock);
             detectorFilters[i].process(detCtx);
@@ -136,18 +141,18 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         if (solo == i)
         {
-            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, freq, juce::jmax(0.1f, q));
+            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, safeFreq, juce::jmax(0.1f, q));
             *filters[i][0].state = *coeffs;
         }
         else
         {
             switch (type)
             {
-                case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(currentSampleRate, freq, q, stageGainLin); break;
-                case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(currentSampleRate, freq, q, stageGainLin); break;
-                case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, freq, cutQ); break;
-                case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, freq, cutQ); break;
-                default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, freq, q, stageGainLin); break;
+                case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
+                case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
+                case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, safeFreq, cutQ); break;
+                case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, safeFreq, cutQ); break;
+                default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, safeFreq, q, stageGainLin); break;
             }
             for (int s = 0; s < numStages; ++s)
                 *filters[i][size_t(s)].state = *coeffs;

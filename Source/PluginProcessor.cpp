@@ -1,18 +1,14 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
-LoboEQ4: AudioProcessor(BusesProperties()
+LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
+    : AudioProcessor(BusesProperties()
                      .withInput("Input", juce::AudioChannelSet::stereo(), true)
                      .withOutput("Output", juce::AudioChannelSet::stereo(), true)
-                     .withInput("Sidechain", juce::AudioChanneltrue)),{
-}
-
-int LoboEQ4AudioProcessor::slopeIndexToStages(int idx)
+                     .withInput("Sidechain", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "Parameters", createParameterLayout())
 {
-    static constexpr std::array<int, 6> stages { 1, 2, 3, 4, 6, 8 };
-    return stages[size_t(juce::jlimit(0, 5, idx))];
 }
-
 juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;

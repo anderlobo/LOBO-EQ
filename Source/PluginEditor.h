@@ -61,10 +61,10 @@ private:
     std::array<float, LoboEQ4AudioProcessor::fftSize * 2> fftWork {};
     std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {}, preScopeData {}, scScopeData {};
 
-    juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider, outputGainSlider;
-    juce::Label freqLabel, gainLabel, qLabel, dynLabel, atkLabel, relLabel;
+    juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider, densitySlider, outputGainSlider;
+    juce::Label freqLabel, gainLabel, qLabel, dynLabel, atkLabel, relLabel, densityLabel;
     juce::ComboBox typeBox, slopeBox, phaseBox;
-    juce::ToggleButton bypassButton { "BYP" };
+    juce::ToggleButton bypassButton { "BYP" }, scBandButton { "SC" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
 
     juce::TextButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
@@ -72,9 +72,9 @@ private:
     juce::Slider specTiltSlider;
     juce::Label specRangeLbl, specResLbl, specSpeedLbl, specTiltLbl;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt, outputGainAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt, densityAtt, outputGainAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt, phaseAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt, scAtt;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessorEditor)
 };

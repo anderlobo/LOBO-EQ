@@ -71,12 +71,14 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     setupKnob(dynSlider, dynLabel, "DYN", " dB");
     setupKnob(atkSlider, atkLabel, "ATK", " ms");
     setupKnob(relSlider, relLabel, "REL", " ms");
+    setupKnob(densitySlider, densityLabel, "DENSITY", "%");
 
     gainSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffef4444));
     qSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff6b7280));
     dynSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
     atkSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
     relSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
+    densitySlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
 
     addAndMakeVisible(freqSlider); addAndMakeVisible(freqLabel);
     addAndMakeVisible(gainSlider); addAndMakeVisible(gainLabel);
@@ -84,6 +86,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     addAndMakeVisible(dynSlider);  addAndMakeVisible(dynLabel);
     addAndMakeVisible(atkSlider);  addAndMakeVisible(atkLabel);
     addAndMakeVisible(relSlider);  addAndMakeVisible(relLabel);
+    addAndMakeVisible(densitySlider); addAndMakeVisible(densityLabel);
 
     outputGainSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     outputGainSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 14);
@@ -110,6 +113,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     phaseAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "phase_mode", phaseBox);
 
     addAndMakeVisible(bypassButton);
+    addAndMakeVisible(scBandButton);
     addAndMakeVisible(deleteBandBtn);
     addAndMakeVisible(soloBandBtn);
 
@@ -164,11 +168,13 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         auto prefix = "band" + juce::String(selectedBand) + "_";
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "created"))  p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "sc"))       p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))     p->setValueNotifyingHost(p->convertTo0to1(0.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))        p->setValueNotifyingHost(p->convertTo0to1(0.75f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(15.0f));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(120.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "density"))  p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
         if (audioProcessor.soloBand.load() == selectedBand)
@@ -205,9 +211,11 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
     dynSlider.setVisible(visible);  dynLabel.setVisible(visible);
     atkSlider.setVisible(visible);  atkLabel.setVisible(visible);
     relSlider.setVisible(visible);  relLabel.setVisible(visible);
+    densitySlider.setVisible(visible); densityLabel.setVisible(visible);
     typeBox.setVisible(visible);
     slopeBox.setVisible(visible);
     bypassButton.setVisible(visible);
+    scBandButton.setVisible(visible);
     deleteBandBtn.setVisible(visible);
     soloBandBtn.setVisible(visible);
 }
@@ -226,18 +234,20 @@ void LoboEQ4AudioProcessorEditor::selectBand(int band)
     selectedBand = juce::jlimit(0, LoboEQ4AudioProcessor::numBands - 1, band);
     auto prefix = "band" + juce::String(selectedBand) + "_";
 
-    freqAtt.reset(); gainAtt.reset(); qAtt.reset(); dynAtt.reset(); atkAtt.reset(); relAtt.reset();
-    typeAtt.reset(); slopeAtt.reset(); bypassAtt.reset();
+    freqAtt.reset(); gainAtt.reset(); qAtt.reset(); dynAtt.reset(); atkAtt.reset(); relAtt.reset(); densityAtt.reset();
+    typeAtt.reset(); slopeAtt.reset(); bypassAtt.reset(); scAtt.reset();
 
-    freqAtt   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "freq", freqSlider);
-    gainAtt   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "gain", gainSlider);
-    qAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "q", qSlider);
-    dynAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "dyn", dynSlider);
-    atkAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "atk", atkSlider);
-    relAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "rel", relSlider);
-    typeAtt   = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "type", typeBox);
-    slopeAtt  = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "slope", slopeBox);
-    bypassAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "bypassed", bypassButton);
+    freqAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "freq", freqSlider);
+    gainAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "gain", gainSlider);
+    qAtt       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "q", qSlider);
+    dynAtt     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "dyn", dynSlider);
+    atkAtt     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "atk", atkSlider);
+    relAtt     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "rel", relSlider);
+    densityAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "density", densitySlider);
+    typeAtt    = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "type", typeBox);
+    slopeAtt   = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "slope", slopeBox);
+    bypassAtt  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "bypassed", bypassButton);
+    scAtt      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "sc", scBandButton);
 
     freqSlider.setColour(juce::Slider::rotarySliderFillColourId, bandColours[selectedBand]);
     repaint();
@@ -653,7 +663,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
     if (showBandPanel)
     {
-        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 310), float(getHeight() - 142), 620.0f, 100.0f);
+        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 335), float(getHeight() - 142), 670.0f, 100.0f);
         drawFloatingPill(g, pill);
     }
 
@@ -712,30 +722,34 @@ void LoboEQ4AudioProcessorEditor::resized()
     int cx = getWidth() / 2;
     int py = getHeight() - 128;
 
-    bypassButton.setBounds(cx - 292, py + 4, 52, 22);
-    typeBox.setBounds(cx - 292, py + 30, 96, 22);
-    slopeBox.setBounds(cx - 292, py + 56, 96, 22);
+    bypassButton.setBounds(cx - 318, py + 4, 48, 22);
+    scBandButton.setBounds(cx - 266, py + 4, 44, 22);
+    typeBox.setBounds(cx - 318, py + 30, 96, 22);
+    slopeBox.setBounds(cx - 318, py + 56, 96, 22);
 
-    freqSlider.setBounds(cx - 184, py + 2, 58, 62);
-    freqLabel.setBounds(cx - 184, py + 64, 58, 12);
+    freqSlider.setBounds(cx - 212, py + 2, 56, 62);
+    freqLabel.setBounds(cx - 212, py + 64, 56, 12);
 
-    gainSlider.setBounds(cx - 118, py - 6, 68, 70);
-    gainLabel.setBounds(cx - 118, py + 64, 68, 12);
+    gainSlider.setBounds(cx - 148, py - 6, 66, 70);
+    gainLabel.setBounds(cx - 148, py + 64, 66, 12);
 
-    qSlider.setBounds(cx - 42, py + 2, 58, 62);
-    qLabel.setBounds(cx - 42, py + 64, 58, 12);
+    qSlider.setBounds(cx - 74, py + 2, 56, 62);
+    qLabel.setBounds(cx - 74, py + 64, 56, 12);
 
-    dynSlider.setBounds(cx + 22, py + 2, 58, 62);
-    dynLabel.setBounds(cx + 22, py + 64, 58, 12);
+    dynSlider.setBounds(cx - 12, py + 2, 56, 62);
+    dynLabel.setBounds(cx - 12, py + 64, 56, 12);
 
-    atkSlider.setBounds(cx + 86, py + 2, 58, 62);
-    atkLabel.setBounds(cx + 86, py + 64, 58, 12);
+    atkSlider.setBounds(cx + 50, py + 2, 56, 62);
+    atkLabel.setBounds(cx + 50, py + 64, 56, 12);
 
-    relSlider.setBounds(cx + 150, py + 2, 58, 62);
-    relLabel.setBounds(cx + 150, py + 64, 58, 12);
+    relSlider.setBounds(cx + 112, py + 2, 56, 62);
+    relLabel.setBounds(cx + 112, py + 64, 56, 12);
 
-    soloBandBtn.setBounds(cx + 220, py + 10, 28, 24);
-    deleteBandBtn.setBounds(cx + 256, py + 10, 28, 24);
+    densitySlider.setBounds(cx + 174, py + 2, 56, 62);
+    densityLabel.setBounds(cx + 174, py + 64, 56, 12);
+
+    soloBandBtn.setBounds(cx + 242, py + 10, 28, 24);
+    deleteBandBtn.setBounds(cx + 276, py + 10, 28, 24);
 
     phaseBox.setBounds(120, getHeight() - 27, 130, 22);
     outputGainSlider.setBounds(getWidth() - 84, getHeight() - 116, 68, 76);
@@ -866,6 +880,8 @@ void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "atk"))      p->setValueNotifyingHost(p->convertTo0to1(15.0f));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "rel"))      p->setValueNotifyingHost(p->convertTo0to1(120.0f));
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "density"))  p->setValueNotifyingHost(0.0f);
+            if (auto* p = audioProcessor.apvts.getParameter(prefix + "sc"))       p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(p->convertTo0to1(initType));
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
             if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);

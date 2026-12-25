@@ -560,8 +560,8 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
 
         juce::Path curve, fill, dynShadow;
         fill.startNewSubPath(area.getX(), zeroY);
-        std::vector<float> staticYs(size_t(numPts)), dynYs(size_t(numPts));
-
+        std::vector<float> staticYs(size_t(numPts), 0.0f);
+        std::vector<float> dynYs(size_t(numPts), 0.0f);
         for (int idx = 0; idx < numPts; ++idx)
         {
             float px = float(idx * 3);

@@ -105,6 +105,53 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     addAndMakeVisible(deleteBandBtn);
     addAndMakeVisible(soloBandBtn);
 
+    // Analyzer Menu Controls
+    auto setupSpecBtn = [this](juce::TextButton& b, bool& state)
+    {
+        b.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff232630));
+        b.setColour(juce::TextButton::textColourOffId, juce::Colours::white.withAlpha(0.85f));
+        b.onClick = [this, &state] { state = !state; repaint(); };
+        addChildComponent(b);
+    };
+    setupSpecBtn(specPreBtn, specPre);
+    setupSpecBtn(specPostBtn, specPost);
+    setupSpecBtn(specSCBtn, specSC);
+
+    auto setupSpecLbl = [this](juce::Label& l, const juce::String& txt)
+    {
+        l.setText(txt, juce::dontSendNotification);
+        l.setColour(juce::Label::textColourId, juce::Colour(0xff9ca3af));
+        l.setFont(juce::FontOptions(11.5f));
+        addChildComponent(l);
+    };
+    setupSpecLbl(specRangeLbl, "Range:");
+    setupSpecLbl(specResLbl,   "Resolution:");
+    setupSpecLbl(specSpeedLbl, "Speed:");
+    setupSpecLbl(specTiltLbl,  "Tilt:");
+
+    specRangeBox.addItemList({ "60 dB", "90 dB", "120 dB" }, 1);
+    specRangeBox.setSelectedId(2, juce::dontSendNotification);
+    specRangeBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
+    addChildComponent(specRangeBox);
+
+    specResBox.addItemList({ "Low", "Medium", "High", "Maximum" }, 1);
+    specResBox.setSelectedId(4, juce::dontSendNotification);
+    specResBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
+    addChildComponent(specResBox);
+
+    specSpeedBox.addItemList({ "Low", "Medium", "High" }, 1);
+    specSpeedBox.setSelectedId(2, juce::dontSendNotification);
+    specSpeedBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
+    addChildComponent(specSpeedBox);
+
+    specTiltSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    specTiltSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 58, 18);
+    specTiltSlider.setRange(-6.0, 6.0, 0.5);
+    specTiltSlider.setValue(0.0, juce::dontSendNotification);
+    specTiltSlider.setTextValueSuffix(" dB/oct");
+    specTiltSlider.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    addChildComponent(specTiltSlider);
+
     deleteBandBtn.onClick = [this]
     {
         auto prefix = "band" + juce::String(selectedBand) + "_";
@@ -132,6 +179,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
 
     selectBand(0);
     setBandPanelVisible(false);
+    setAnalyzerMenuVisible(false);
     startTimerHz(30);
 }
 
@@ -155,6 +203,15 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
     bypassButton.setVisible(visible);
     deleteBandBtn.setVisible(visible);
     soloBandBtn.setVisible(visible);
+}
+
+void LoboEQ4AudioProcessorEditor::setAnalyzerMenuVisible(bool visible)
+{
+    showAnalyzerMenu = visible;
+    specPreBtn.setVisible(visible);  specPostBtn.setVisible(visible); specSCBtn.setVisible(visible);
+    specRangeBox.setVisible(visible); specResBox.setVisible(visible); specSpeedBox.setVisible(visible);
+    specTiltSlider.setVisible(visible);
+    specRangeLbl.setVisible(visible); specResLbl.setVisible(visible); specSpeedLbl.setVisible(visible); specTiltLbl.setVisible(visible);
 }
 
 void LoboEQ4AudioProcessorEditor::selectBand(int band)
@@ -199,13 +256,18 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         window.multiplyWithWindowingTable(fftWork.data(), LoboEQ4AudioProcessor::fftSize);
         forwardFFT.performFrequencyOnlyForwardTransform(fftWork.data());
 
+        int rangeId = specRangeBox.getSelectedId();
+        float floorDb = (rangeId == 1) ? -60.0f : (rangeId == 3 ? -120.0f : -90.0f);
+        int speedId = specSpeedBox.getSelectedId();
+        float decay = (speedId == 1) ? 0.985f : (speedId == 3 ? 0.88f : 0.95f);
+
         float maxVal = 0.0f;
         for (size_t i = 0; i < scopeData.size(); ++i)
         {
-            float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), -120.0f);
-            float norm = juce::jmap(db, -120.0f, 0.0f, 0.0f, 1.0f);
+            float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), floorDb);
+            float norm = juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f);
             scopeData[i] = (norm > scopeData[i]) ? (scopeData[i] * 0.85f + norm * 0.15f)
-                                                 : (scopeData[i] * 0.96f);
+                                                 : (scopeData[i] * decay);
             maxVal = juce::jmax(maxVal, scopeData[i]);
         }
         hasSignal = (maxVal > 0.005f);
@@ -289,17 +351,22 @@ void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<fl
 
 void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area)
 {
-    if (!hasSignal) return;
+    if (!hasSignal || (!specPre && !specPost && !specSC)) return;
+
+    float tilt = float(specTiltSlider.getValue());
+    int step = (specResBox.getSelectedId() == 1) ? 4 : (specResBox.getSelectedId() == 2 ? 2 : 1);
 
     juce::Path p;
     p.startNewSubPath(area.getX(), area.getBottom());
     double sr = audioProcessor.getCurrentSampleRate();
-    for (size_t i = 1; i < scopeData.size(); ++i)
+    for (size_t i = 1; i < scopeData.size(); i += size_t(step))
     {
         float freq = float(i) * float(sr) / float(LoboEQ4AudioProcessor::fftSize);
         if (freq < 10.0f || freq > 20000.0f) continue;
+        float tiltOffset = (tilt * std::log2(freq / 1000.0f)) / 90.0f;
+        float val = juce::jlimit(0.0f, 1.0f, scopeData[i] + tiltOffset);
         float x = freqToX(freq, area);
-        float y = juce::jmap(scopeData[i], 0.0f, 1.0f, area.getBottom(), area.getY());
+        float y = juce::jmap(val, 0.0f, 1.0f, area.getBottom(), area.getY());
         p.lineTo(x, y);
     }
     p.lineTo(area.getRight(), area.getBottom());
@@ -554,13 +621,41 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
         drawFloatingPill(g, pill);
     }
 
+    if (showAnalyzerMenu)
+    {
+        juce::Rectangle<float> menu(float(getWidth() - 268), float(getHeight() - 194), 248.0f, 156.0f);
+        g.setColour(juce::Colour(0xff14161d).withAlpha(0.96f));
+        g.fillRoundedRectangle(menu, 6.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.drawRoundedRectangle(menu, 6.0f, 1.0f);
+
+        auto drawIndicator = [&](juce::TextButton& b, bool on)
+        {
+            auto r = b.getBounds().toFloat();
+            g.setColour(on ? juce::Colour(0xffeab308) : juce::Colour(0xff374151));
+            g.fillRoundedRectangle(r.getX(), r.getY() + 2.0f, 4.0f, r.getHeight() - 4.0f, 2.0f);
+        };
+        drawIndicator(specPreBtn, specPre);
+        drawIndicator(specPostBtn, specPost);
+        drawIndicator(specSCBtn, specSC);
+    }
+
     g.setColour(juce::Colour(0xff14161b));
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(12.0f));
     g.drawText("MIDI Learn", 24, getHeight() - 28, 100, 24, juce::Justification::left);
     g.drawText("Master", 0, getHeight() - 28, getWidth(), 24, juce::Justification::centred);
-    g.drawText("Analyzer: Pre+Post+SC     100%   0.0 dB", getWidth() - 320, getHeight() - 28, 300, 24, juce::Justification::right);
+
+    analyzerBtnRect = { float(getWidth() - 320), float(getHeight() - 28), 210.0f, 24.0f };
+    juce::String anTxt = "Analyzer: ";
+    if (specPre) anTxt += "Pre+";
+    if (specPost) anTxt += "Post+";
+    if (specSC) anTxt += "SC+";
+    if (anTxt.endsWithChar('+')) anTxt = anTxt.dropLastCharacters(1);
+    else anTxt += "Off";
+    g.drawText(anTxt, analyzerBtnRect, juce::Justification::right);
+    g.drawText("100%   0.0 dB", getWidth() - 104, getHeight() - 28, 90, 24, juce::Justification::right);
 }
 
 void LoboEQ4AudioProcessorEditor::resized()
@@ -594,10 +689,34 @@ void LoboEQ4AudioProcessorEditor::resized()
     deleteBandBtn.setBounds(cx + 256, py + 10, 28, 24);
 
     phaseBox.setBounds(120, getHeight() - 27, 130, 22);
+
+    int mx = getWidth() - 258, my = getHeight() - 186;
+    specPreBtn.setBounds(mx, my, 72, 24);
+    specPostBtn.setBounds(mx + 78, my, 72, 24);
+    specSCBtn.setBounds(mx + 156, my, 72, 24);
+
+    specRangeLbl.setBounds(mx, my + 34, 80, 22);
+    specRangeBox.setBounds(mx + 100, my + 34, 128, 22);
+
+    specResLbl.setBounds(mx, my + 62, 80, 22);
+    specResBox.setBounds(mx + 100, my + 62, 128, 22);
+
+    specSpeedLbl.setBounds(mx, my + 90, 80, 22);
+    specSpeedBox.setBounds(mx + 100, my + 90, 128, 22);
+
+    specTiltLbl.setBounds(mx, my + 118, 60, 22);
+    specTiltSlider.setBounds(mx + 66, my + 118, 162, 22);
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
 {
+    if (analyzerBtnRect.contains(e.position))
+    {
+        setAnalyzerMenuVisible(!showAnalyzerMenu);
+        repaint();
+        return;
+    }
+
     if (showBandPanel)
     {
         if (miniSoloRect.contains(e.position)) { soloBandBtn.triggerClick(); return; }
@@ -651,6 +770,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
     if (area.contains(e.position))
     {
         setBandPanelVisible(false);
+        setAnalyzerMenuVisible(false);
         repaint();
     }
 }

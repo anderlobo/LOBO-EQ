@@ -27,6 +27,7 @@ public:
 private:
     void timerCallback() override;
     void setBandPanelVisible(bool visible);
+    void setAnalyzerMenuVisible(bool visible);
     void drawWolfLogo(juce::Graphics& g, juce::Rectangle<float> bounds);
     void drawGrid(juce::Graphics& g, juce::Rectangle<float> area);
     void drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area);
@@ -46,11 +47,13 @@ private:
     int selectedBand = 0;
     int draggingBand = -1;
     bool showBandPanel = false;
+    bool showAnalyzerMenu = false;
     bool hasSignal = false;
     float meterL = 0.0f, meterR = 0.0f, displayMeterDb = -99.0f;
     int meterTextCounter = 0;
 
-    juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect;
+    bool specPre = true, specPost = true, specSC = false;
+    juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, analyzerBtnRect;
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };
@@ -62,6 +65,12 @@ private:
     juce::ComboBox typeBox, slopeBox, phaseBox;
     juce::ToggleButton bypassButton { "BYP" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
+
+    // Analyzer menu controls
+    juce::TextButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
+    juce::ComboBox specRangeBox, specResBox, specSpeedBox;
+    juce::Slider specTiltSlider;
+    juce::Label specRangeLbl, specResLbl, specSpeedLbl, specTiltLbl;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt, phaseAtt;

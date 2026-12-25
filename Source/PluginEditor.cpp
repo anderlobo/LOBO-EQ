@@ -469,35 +469,47 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
 
     float tilt = float(specTiltSlider.getValue());
     double sr = audioProcessor.getCurrentSampleRate();
-    float stepPx = (specResBox.getSelectedId() == 1) ? 6.0f : (specResBox.getSelectedId() == 2 ? 4.0f : 2.0f);
+    float stepPx = (specResBox.getSelectedId() == 1) ? 5.0f : (specResBox.getSelectedId() == 2 ? 3.5f : 2.0f);
 
     auto buildAndDraw = [&](const std::array<float, LoboEQ4AudioProcessor::fftSize / 2>& data,
                             juce::Colour fillCol, juce::Colour strokeCol)
     {
-        juce::Path p;
-        p.startNewSubPath(area.getX(), area.getBottom());
+        std::vector<juce::Point<float>> pts;
         for (float px = 0.0f; px <= area.getWidth(); px += stepPx)
         {
             float freq = xToFreq(area.getX() + px, area);
             float exactBin = freq * float(LoboEQ4AudioProcessor::fftSize) / float(sr);
-            size_t b0 = size_t(juce::jlimit(1, int(data.size()) - 2, int(exactBin)));
-            float frac = exactBin - float(b0);
-            float interp = data[b0] * (1.0f - frac) + data[b0 + 1] * frac;
+            int center = juce::jlimit(2, int(data.size()) - 3, int(exactBin));
+            float smooth = (data[size_t(center - 2)] * 0.12f + data[size_t(center - 1)] * 0.22f +
+                            data[size_t(center)]     * 0.32f + data[size_t(center + 1)] * 0.22f +
+                            data[size_t(center + 2)] * 0.12f);
             float tiltOffset = (tilt * std::log2(freq / 1000.0f)) / 90.0f;
-            float val = juce::jlimit(0.0f, 1.0f, interp + tiltOffset);
-            p.lineTo(area.getX() + px, juce::jmap(val, 0.0f, 1.0f, area.getBottom(), area.getY()));
+            float val = juce::jlimit(0.0f, 1.0f, smooth + tiltOffset);
+            pts.push_back({ area.getX() + px, juce::jmap(val, 0.0f, 1.0f, area.getBottom(), area.getY()) });
         }
+        if (pts.size() < 3) return;
+
+        juce::Path p;
+        p.startNewSubPath(area.getX(), area.getBottom());
+        p.lineTo(pts[0]);
+        for (size_t i = 1; i + 1 < pts.size(); ++i)
+        {
+            auto mid = (pts[i] + pts[i + 1]) * 0.5f;
+            p.quadraticTo(pts[i], mid);
+        }
+        p.lineTo(pts.back());
         p.lineTo(area.getRight(), area.getBottom());
         p.closeSubPath();
+
         g.setColour(fillCol);
         g.fillPath(p);
         g.setColour(strokeCol);
-        g.strokePath(p, juce::PathStrokeType(1.2f));
+        g.strokePath(p, juce::PathStrokeType(1.0f));
     };
 
-    if (specPre)  buildAndDraw(preScopeData, juce::Colours::white.withAlpha(0.06f), juce::Colours::white.withAlpha(0.20f));
-    if (specPost) buildAndDraw(scopeData,    juce::Colour(0xffeab308).withAlpha(0.09f), juce::Colour(0xffeab308).withAlpha(0.55f));
-    if (specSC)   buildAndDraw(scScopeData,  juce::Colour(0xff38bdf8).withAlpha(0.05f), juce::Colour(0xff38bdf8).withAlpha(0.45f));
+    if (specPre)  buildAndDraw(preScopeData, juce::Colours::white.withAlpha(0.04f), juce::Colours::white.withAlpha(0.22f));
+    if (specPost) buildAndDraw(scopeData,    juce::Colour(0xffeab308).withAlpha(0.06f), juce::Colour(0xffeab308).withAlpha(0.50f));
+    if (specSC)   buildAndDraw(scScopeData,  juce::Colour(0xff38bdf8).withAlpha(0.04f), juce::Colour(0xff38bdf8).withAlpha(0.40f));
 }
 
 void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangle<float> area)

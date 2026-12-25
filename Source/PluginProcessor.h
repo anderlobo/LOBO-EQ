@@ -43,8 +43,8 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::array<float, fftSize> fftData {}, preFftData {};
-    std::atomic<bool> nextFFTBlockReady { false }, nextPreFFTBlockReady { false };
+    std::array<float, fftSize> fftData {}, preFftData {}, scFftData {};
+    std::atomic<bool> nextFFTBlockReady { false }, nextPreFFTBlockReady { false }, nextSCFFTBlockReady { false };
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
     std::atomic<int> soloBand { -1 };
@@ -55,12 +55,11 @@ private:
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
     std::array<std::array<Filter, maxSlopeStages>, numBands> filters;
-    std::array<juce::dsp::IIR::Filter<float>, numBands> detectorFilters;
-    juce::AudioBuffer<float> detectorBuffer;
+    std::array<juce::dsp::InumBands> detectorFilters;
     std::array<float, numBands> envState {};
 
-    std::array<float, fftSize> fifo {}, preFifo {};
-    int fifoIndex = 0, preFifoIndex = 0;
+    std::array<float, fftSize> fifo {}, preFifo {}, scFifo {};
+    int fifoIndex = 0, preFifoIndex = 0, scFifoIndex = 0;
     double currentSampleRate = 44100.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessor)

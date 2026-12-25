@@ -48,19 +48,20 @@ private:
     int draggingBand = -1;
     bool showBandPanel = false;
     bool showAnalyzerMenu = false;
+    bool showOutputKnob = false;
     bool hasSignal = false;
     float meterL = 0.0f, meterR = 0.0f, displayMeterDb = -99.0f;
     int meterTextCounter = 0;
 
     bool specPre = true, specPost = true, specSC = false;
-    juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, analyzerBtnRect;
+    juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, analyzerBtnRect, outputGainRect;
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };
     std::array<float, LoboEQ4AudioProcessor::fftSize * 2> fftWork {};
-    std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {}, preScopeData {};
+    std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {}, preScopeData {}, scScopeData {};
 
-    juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider;
+    juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider, outputGainSlider;
     juce::Label freqLabel, gainLabel, qLabel, dynLabel, atkLabel, relLabel;
     juce::ComboBox typeBox, slopeBox, phaseBox;
     juce::ToggleButton bypassButton { "BYP" };
@@ -71,7 +72,7 @@ private:
     juce::Slider specTiltSlider;
     juce::Label specRangeLbl, specResLbl, specSpeedLbl, specTiltLbl;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt, outputGainAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt, phaseAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
 

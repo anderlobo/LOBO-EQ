@@ -4,7 +4,8 @@
 LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
     : AudioProcessor(BusesProperties()
                      .withInput("Input", juce::AudioChannelSet::stereo(), true)
-                     .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+                     .withOutput("Output", juce::AudioChannelSet::stereo(), true)
+                     .withInput("Sidechain", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "Parameters", createParameterLayout())
 {
 }
@@ -54,7 +55,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         "output_gain", "Output Gain",
-        juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f), 0.0f));
+        juce::NormalisableRange<float>(-96.0f, 36.0f, 0.1f, 2.0f), 0.0f));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         "phase_mode", "Phase Mode",
@@ -179,6 +180,28 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
+    if (getBusCount(true) > 1)
+    {
+        auto scBus = getBusBuffer(buffer, true, 1);
+        if (scBus.getNumChannels() > 0)
+        {
+            const auto* scCh0 = scBus.getReadPointer(0);
+            for (int i = 0; i < scBus.getNumSamples(); ++i)
+            {
+                scFifo[scFifoIndex++] = scCh0[i];
+                if (scFifoIndex == fftSize)
+                {
+                    if (!nextSCFFTBlockReady.load())
+                    {
+                        std::copy(scFifo.begin(), scFifo.end(), scFftData.begin());
+                        nextSCFFTBlockReady.store(true);
+                    }
+                    scFifoIndex = 0;
+                }
+            }
+        }
+    }
+
     int phaseMode = static_cast<int>(apvts.getRawParameterValue("phase_mode")->load());
     setLatencySamples(phaseMode == 2 ? fftSize / 2 : (phaseMode == 1 ? 4 : 0));
 
@@ -209,7 +232,8 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
-    float outGain = juce::Decibels::decibelsToGain(apvts.getRawParameterValue("output_gain")->load());
+    float outDb = apvts.getRawParameterValue("output_gain")->load();
+    float outGain = (outDb <= -95.0f) ? 0.0f : juce::Decibels::decibelsToGain(outDb);
     buffer.applyGain(outGain);
 
     outPeakL.store(buffer.getMagnitude(0, 0, buffer.getNumSamples()));

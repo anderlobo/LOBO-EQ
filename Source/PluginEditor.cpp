@@ -603,6 +603,32 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
 
                 g.setColour(juce::Colour(0xff38bdf8).withAlpha(0.28f));
                 g.fillPath(dynShadow);
+
+                float density = audioProcessor.apvts.getRawParameterValue(prefix + "density")->load();
+                if (density > 5.0f)
+                {
+                    juce::Path specLine;
+                    float halfSpanOct = 0.65f / juce::jmax(0.4f, q);
+                    for (int idx = 0; idx < numPts; ++idx)
+                    {
+                        float px = float(idx * 3);
+                        float f = xToFreq(area.getX() + px, area);
+                        float specModDb = 0.0f;
+                        for (int sl = 0; sl < LoboEQ4AudioProcessor::numSpecSlices; ++sl)
+                        {
+                            float normPos = (float(sl) / float(LoboEQ4AudioProcessor::numSpecSlices - 1)) * 2.0f - 1.0f;
+                            float fSlice = safeFreq * std::pow(2.0f, normPos * halfSpanOct);
+                            float distOct = std::log2(f / fSlice);
+                            float w = std::exp(-distOct * distOct * 45.0f);
+                            specModDb += audioProcessor.currentSpecSliceDb[b][size_t(sl)].load() * w;
+                        }
+                        float y = dbToY(yToDb(staticYs[size_t(idx)], area) + specModDb, area);
+                        if (idx == 0) specLine.startNewSubPath(area.getX() + px, y);
+                        else          specLine.lineTo(area.getX() + px, y);
+                    }
+                    g.setColour(juce::Colour(0xfffacc15).withAlpha(0.9f));
+                    g.strokePath(specLine, juce::PathStrokeType(1.4f));
+                }
             }
         }
         if (b == selectedBand && showBandPanel)

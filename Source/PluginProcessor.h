@@ -9,6 +9,7 @@ class LoboEQ4AudioProcessor : public juce::AudioProcessor
 public:
     static constexpr int numBands = 12;
     static constexpr int maxSlopeStages = 8;
+    static constexpr int numSpecSlices = 8;
     static constexpr int fftOrder = 11;
     static constexpr int fftSize = 1 << fftOrder;
 
@@ -47,6 +48,7 @@ public:
     std::atomic<bool> nextFFTBlockReady { false }, nextPreFFTBlockReady { false }, nextSCFFTBlockReady { false };
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
+    std::array<std::array<std::atomic<float>, numSpecSlices>, numBands> currentSpecSliceDb {};
     std::atomic<int> soloBand { -1 };
 
 private:
@@ -55,10 +57,14 @@ private:
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
     std::array<std::array<Filter, maxSlopeStages>, numBands> filters;
+    std::array<std::array<Filter, numSpecSlices>, numBands> specFilters;
     std::array<juce::dsp::IIR::Filter<float>, numBands> detectorFilters;
+    std::array<std::array<juce::dsp::IIR::Filter<float>, numSpecSlices>, numBands> specDetFilters;
     juce::AudioBuffer<float> detectorBuffer;
     std::array<float, numBands> envState {};
     std::array<float, numBands> smoothedDyn {};
+    std::array<std::array<float, numSpecSlices>, numBands> specEnvState {};
+    std::array<std::array<float, numSpecSlices>, numBands> specSmoothedDyn {};
 
     std::array<float, fftSize> fifo {}, preFifo {}, scFifo {};
     int fifoIndex = 0, preFifoIndex = 0, scFifoIndex = 0;

@@ -51,7 +51,7 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    void updateFilters(const juce::AudioBuffer<float>& buffer);
+    void updateFilters(const juce::AudioBuffer<float>& mainBus, const juce::AudioBuffer<float>* scBus);
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
     std::array<std::array<Filter, maxSlopeStages>, numBands> filters;

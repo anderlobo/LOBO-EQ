@@ -5,7 +5,7 @@ LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
     : AudioProcessor(BusesProperties()
                      .withInput("Input", juce::AudioChannelSet::stereo(), true)
                      .withOutput("Output", juce::AudioChannelSet::stereo(), true)
-                     .withInput("Sidechain", juce::AudioChannelSet::stereo(), true)),
+                     .withInput("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts(*this, nullptr, "Parameters", createParameterLayout())
 {
 }
@@ -90,27 +90,22 @@ void LoboEQ4AudioProcessor::releaseResources() {}
 
 bool LoboEQ4AudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
-    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    if (layouts.getMainInputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    return true;
 }
 
-void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer)
+void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBus, const juce::AudioBuffer<float>* scBus)
 {
-    int numSamples = buffer.getNumSamples();
+    int numSamples = mainBus.getNumSamples();
+    if (numSamples <= 0 || mainBus.getNumChannels() == 0) return;
+
     if (detectorBuffer.getNumSamples() < numSamples)
         detectorBuffer.setSize(1, numSamples, false, false, true);
 
-    const juce::AudioBuffer<float>* scPtr = nullptr;
-    juce::AudioBuffer<float> scBusCopy;
-    if (getBusCount(true) > 1 && getBus(true, 1)->isEnabled())
-    {
-        auto scBus = getBusBuffer(const_cast<juce::AudioBuffer<float>&>(buffer), true, 1);
-        if (scBus.getNumChannels() > 0 && scBus.getReadPointer(0) != nullptr && scBus.getNumSamples() >= numSamples)
-        {
-            scBusCopy = scBus;
-            scPtr = &scBusCopy;
-        }
-    }
-
+    bool scValid = (scBus != nullptr && scBus->getNumChannels() > 0 && scBus->getNumSamples() >= numSamples);
     int solo = soloBand.load();
 
     for (int i = 0; i < numBands; ++i)
@@ -136,7 +131,7 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         float dynOffset = 0.0f;
         if (std::abs(dynRange) > 0.05f)
         {
-            const auto& detSrc = (useSC && scPtr != nullptr) ? *scPtr : buffer;
+            const auto& detSrc = (useSC && scValid) ? *scBus : mainBus;
             detectorBuffer.copyFrom(0, 0, detSrc, 0, 0, numSamples);
             *detectorFilters[i].coefficients = *juce::dsp::IIR::Coefficients<float>::makeBandPass(
                 currentSampleRate, safeFreq, juce::jlimit(0.5f, 16.0f, effQ * 1.5f));
@@ -187,8 +182,12 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 {
     juce::ScopedNoDenormals noDenormals;
 
-    const auto* preCh0 = buffer.getReadPointer(0);
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    auto mainBus = getBusBuffer(buffer, true, 0);
+    if (mainBus.getNumChannels() == 0 || mainBus.getNumSamples() == 0)
+        return;
+
+    const auto* preCh0 = mainBus.getReadPointer(0);
+    for (int i = 0; i < mainBus.getNumSamples(); ++i)
     {
         preFifo[preFifoIndex++] = preCh0[i];
         if (preFifoIndex == fftSize)
@@ -202,11 +201,14 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
-    if (getBusCount(true) > 1 && getBus(true, 1)->isEnabled())
+    juce::AudioBuffer<float> scBus;
+    const juce::AudioBuffer<float>* scPtr = nullptr;
+    if (getBusCount(true) > 1 && getBus(true, 1)->isEnabled() && getTotalNumInputChannels() > 2)
     {
-        auto scBus = getBusBuffer(buffer, true, 1);
-        if (scBus.getNumChannels() > 0 && scBus.getReadPointer(0) != nullptr)
+        scBus = getBusBuffer(buffer, true, 1);
+        if (scBus.getNumChannels() > 0 && scBus.getNumSamples() > 0)
         {
+            scPtr = &scBus;
             const auto* scCh0 = scBus.getReadPointer(0);
             for (int i = 0; i < scBus.getNumSamples(); ++i)
             {
@@ -227,9 +229,9 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     int phaseMode = static_cast<int>(apvts.getRawParameterValue("phase_mode")->load());
     setLatencySamples(phaseMode == 2 ? fftSize / 2 : (phaseMode == 1 ? 4 : 0));
 
-    updateFilters(buffer);
+    updateFilters(mainBus, scPtr);
 
-    juce::dsp::AudioBlock<float> block(buffer);
+    juce::dsp::AudioBlock<float> block(mainBus);
     juce::dsp::ProcessContextReplacing<float> context(block);
 
     int solo = soloBand.load();
@@ -256,13 +258,13 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     float outDb = apvts.getRawParameterValue("output_gain")->load();
     float outGain = (outDb <= -95.0f) ? 0.0f : juce::Decibels::decibelsToGain(outDb);
-    buffer.applyGain(outGain);
+    mainBus.applyGain(outGain);
 
-    outPeakL.store(buffer.getMagnitude(0, 0, buffer.getNumSamples()));
-    outPeakR.store(buffer.getNumChannels() > 1 ? buffer.getMagnitude(1, 0, buffer.getNumSamples()) : outPeakL.load());
+    outPeakL.store(mainBus.getMagnitude(0, 0, mainBus.getNumSamples()));
+    outPeakR.store(mainBus.getNumChannels() > 1 ? mainBus.getMagnitude(1, 0, mainBus.getNumSamples()) : outPeakL.load());
 
-    const auto* ch0 = buffer.getReadPointer(0);
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    const auto* ch0 = mainBus.getReadPointer(0);
+    for (int i = 0; i < mainBus.getNumSamples(); ++i)
     {
         fifo[fifoIndex++] = ch0[i];
         if (fifoIndex == fftSize)

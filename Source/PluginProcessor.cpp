@@ -37,10 +37,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
             juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "atk", "Band " + juce::String(i + 1) + " Attack",
-            juce::NormalisableRange<float>(1.0f, 200.0f, 0.5f, 0.4f), 15.0f));
+            juce::NormalisableRange<float>(0.1f, 200.0f, 0.1f, 0.35f), 5.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "rel", "Band " + juce::String(i + 1) + " Release",
-            juce::NormalisableRange<float>(10.0f, 1000.0f, 1.0f, 0.4f), 120.0f));
+            juce::NormalisableRange<float>(0.5f, 1000.0f, 0.5f, 0.35f), 80.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "density", "Band " + juce::String(i + 1) + " Spectral Density",
             juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f));
@@ -144,16 +144,22 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
             juce::dsp::ProcessContextReplacing<float> detCtx(detBlock);
             detectorFilters[i].process(detCtx);
 
-            float bandPeak = detectorBuffer.getRMSLevel(0, 0, numSamples);
-            float atkC = std::exp(-float(numSamples) / float(currentSampleRate * (atkMs * 0.001f)));
-            float relC = std::exp(-float(numSamples) / float(currentSampleRate * (relMs * 0.001f)));
-            envState[i] = (bandPeak > envState[i]) ? (envState[i] * atkC + bandPeak * (1.0f - atkC))
-                                                   : (envState[i] * relC + bandPeak * (1.0f - relC));
+            float atkC = std::exp(-1.0f / float(currentSampleRate * (atkMs * 0.001f)));
+            float relC = std::exp(-1.0f / float(currentSampleRate * (relMs * 0.001f)));
+            const float* detData = detectorBuffer.getReadPointer(0);
+            float env = envState[i];
+            for (int s = 0; s < numSamples; ++s)
+            {
+                float rect = std::abs(detData[s]);
+                env = (rect > env) ? (env * atkC + rect * (1.0f - atkC))
+                                   : (env * relC + rect * (1.0f - relC));
+            }
+            envState[i] = env;
 
-            float envDb = juce::Decibels::gainToDecibels(envState[i], -60.0f);
-            float baseThresh = usingExternalSC ? -36.0f : -30.0f;
+            float envDb = juce::Decibels::gainToDecibels(env, -60.0f);
+            float baseThresh = usingExternalSC ? -42.0f : -30.0f;
             float threshDb = baseThresh - (density * 0.18f);
-            float spanDb = juce::jmax(10.0f, 24.0f - (density * 0.12f));
+            float spanDb = usingExternalSC ? 18.0f : juce::jmax(10.0f, 24.0f - (density * 0.12f));
             float over = juce::jlimit(0.0f, 1.0f, (envDb - threshDb) / spanDb);
             dynOffset = dynRange * over;
         }

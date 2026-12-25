@@ -9,7 +9,7 @@ namespace
         juce::Colour(0xfffacc15), juce::Colour(0xffa855f7), juce::Colour(0xff0ea5e9), juce::Colour(0xff22c55e)
     };
     const std::array<const char*, 5> presetNames {
-        "PRESETS", "Vocal Clarity", "Warm Master", "Sub Cut & Air", "De-Harsh"
+        "Presets", "Vocal Clarity", "Warm Master", "Sub Cut & Air", "De-Harsh"
     };
 }
 
@@ -471,6 +471,14 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
     double sr = audioProcessor.getCurrentSampleRate();
     float stepPx = (specResBox.getSelectedId() == 1) ? 5.0f : (specResBox.getSelectedId() == 2 ? 3.5f : 2.0f);
 
+    auto sampleSmooth = [&](const std::array<float, LoboEQ4AudioProcessor::fftSize / 2>& data, float freq)
+    {
+        float exactBin = freq * float(LoboEQ4AudioProcessor::fftSize) / float(sr);
+        int b0 = juce::jlimit(1, int(data.size()) - 2, int(exactBin));
+        float frac = exactBin - float(b0);
+        return data[size_t(b0)] * (1.0f - frac) + data[size_t(b0 + 1)] * frac;
+    };
+
     auto buildAndDraw = [&](const std::array<float, LoboEQ4AudioProcessor::fftSize / 2>& data,
                             juce::Colour fillCol, juce::Colour strokeCol)
     {
@@ -478,13 +486,11 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
         for (float px = 0.0f; px <= area.getWidth(); px += stepPx)
         {
             float freq = xToFreq(area.getX() + px, area);
-            float exactBin = freq * float(LoboEQ4AudioProcessor::fftSize) / float(sr);
-            int center = juce::jlimit(2, int(data.size()) - 3, int(exactBin));
-            float smooth = (data[size_t(center - 2)] * 0.12f + data[size_t(center - 1)] * 0.22f +
-                            data[size_t(center)]     * 0.32f + data[size_t(center + 1)] * 0.22f +
-                            data[size_t(center + 2)] * 0.12f);
+            float v = (sampleSmooth(data, freq * 0.92f) * 0.25f +
+                       sampleSmooth(data, freq)         * 0.50f +
+                       sampleSmooth(data, freq * 1.08f) * 0.25f);
             float tiltOffset = (tilt * std::log2(freq / 1000.0f)) / 90.0f;
-            float val = juce::jlimit(0.0f, 1.0f, smooth + tiltOffset);
+            float val = juce::jlimit(0.0f, 1.0f, v + tiltOffset);
             pts.push_back({ area.getX() + px, juce::jmap(val, 0.0f, 1.0f, area.getBottom(), area.getY()) });
         }
         if (pts.size() < 3) return;
@@ -493,10 +499,7 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
         p.startNewSubPath(area.getX(), area.getBottom());
         p.lineTo(pts[0]);
         for (size_t i = 1; i + 1 < pts.size(); ++i)
-        {
-            auto mid = (pts[i] + pts[i + 1]) * 0.5f;
-            p.quadraticTo(pts[i], mid);
-        }
+            p.quadraticTo(pts[i], (pts[i] + pts[i + 1]) * 0.5f);
         p.lineTo(pts.back());
         p.lineTo(area.getRight(), area.getBottom());
         p.closeSubPath();
@@ -574,6 +577,7 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         fill.startNewSubPath(area.getX(), zeroY);
         std::vector<float> staticYs(size_t(numPts), 0.0f);
         std::vector<float> dynYs(size_t(numPts), 0.0f);
+
         for (int idx = 0; idx < numPts; ++idx)
         {
             float px = float(idx * 3);
@@ -620,26 +624,25 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
                 if (density > 5.0f)
                 {
                     juce::Path specLine;
-                    float halfSpanOct = 0.65f / juce::jmax(0.4f, q);
                     for (int idx = 0; idx < numPts; ++idx)
                     {
                         float px = float(idx * 3);
                         float f = xToFreq(area.getX() + px, area);
-                        float specModDb = 0.0f;
-                        for (int sl = 0; sl < LoboEQ4AudioProcessor::numSpecSlices; ++sl)
-                        {
-                            float normPos = (float(sl) / float(LoboEQ4AudioProcessor::numSpecSlices - 1)) * 2.0f - 1.0f;
-                            float fSlice = safeFreq * std::pow(2.0f, normPos * halfSpanOct);
-                            float distOct = std::log2(f / fSlice);
-                            float w = std::exp(-distOct * distOct * 45.0f);
-                            specModDb += audioProcessor.currentSpecSliceDb[b][size_t(sl)].load() * w;
-                        }
-                        float y = dbToY(yToDb(staticYs[size_t(idx)], area) + specModDb, area);
+                        float exactBin = f * float(LoboEQ4AudioProcessor::fftSize) / float(sr);
+                        int b0 = juce::jlimit(1, int(preScopeData.size()) - 2, int(exactBin));
+                        float frac = exactBin - float(b0);
+                        float specEnergy = preScopeData[size_t(b0)] * (1.0f - frac) + preScopeData[size_t(b0 + 1)] * frac;
+
+                        float sDb = yToDb(staticYs[size_t(idx)], area);
+                        float dDb = yToDb(dynYs[size_t(idx)], area);
+                        float mod = juce::jlimit(0.0f, 1.0f, specEnergy * (0.6f + density * 0.01f));
+                        float y = dbToY(sDb + (dDb - sDb) * mod, area);
+
                         if (idx == 0) specLine.startNewSubPath(area.getX() + px, y);
                         else          specLine.lineTo(area.getX() + px, y);
                     }
                     g.setColour(juce::Colour(0xfffacc15).withAlpha(0.9f));
-                    g.strokePath(specLine, juce::PathStrokeType(1.4f));
+                    g.strokePath(specLine, juce::PathStrokeType(1.3f));
                 }
             }
         }
@@ -871,7 +874,6 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("Ander El Lobo", 0, getHeight() - 28, getWidth(), 24, juce::Justification::centred);
 
     analyzerBtnRect = { float(getWidth() - 320), float(getHeight() - 28), 210.0f, 24.0f };
     juce::String anTxt = "Analyzer: ";

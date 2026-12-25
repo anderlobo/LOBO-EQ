@@ -4,8 +4,7 @@
 #include <array>
 #include <atomic>
 
-class LoboEQ4AudioProcessor : public juce::AudioProcessor
-{
+class LoboEQ4AudioProcessor : public ju{
 public:
     static constexpr int numBands = 12;
     static constexpr int maxSlopeStages = 8;
@@ -43,8 +42,8 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::array<float, fftSize> fftData {};
-    std::atomic<bool> nextFFTBlockReady { false };
+    std::array<float, fftSize> fftData {}, preFftData {};
+    std::atomic<bool> nextFFTBlockReady { false }, nextPreFFTBlockReady { false };
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
     std::atomic<int> soloBand { -1 };
@@ -53,14 +52,13 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     void updateFilters(const juce::AudioBuffer<float>& buffer);
 
-    using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
-    std::array<std::array<Filter, maxSlopeStages>, numBands> filters;
+    using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>,std::array<std::array<Filter, maxSlopeStages>, numBands> filters;
     std::array<juce::dsp::IIR::Filter<float>, numBands> detectorFilters;
     juce::AudioBuffer<float> detectorBuffer;
     std::array<float, numBands> envState {};
 
-    std::array<float, fftSize> fifo {};
-    int fifoIndex = 0;
+    std::array<float, fftSize> fifo {}, preFifo {};
+    int fifoIndex = 0, preFifoIndex = 0;
     double currentSampleRate = 44100.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessor)

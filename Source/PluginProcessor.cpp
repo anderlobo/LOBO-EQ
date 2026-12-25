@@ -163,6 +163,22 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
 void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+
+    const auto* preCh0 = buffer.getReadPointer(0);
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    {
+        preFifo[preFifoIndex++] = preCh0[i];
+        if (preFifoIndex == fftSize)
+        {
+            if (!nextPreFFTBlockReady.load())
+            {
+                std::copy(preFifo.begin(), preFifo.end(), preFftData.begin());
+                nextPreFFTBlockReady.store(true);
+            }
+            preFifoIndex = 0;
+        }
+    }
+
     int phaseMode = static_cast<int>(apvts.getRawParameterValue("phase_mode")->load());
     setLatencySamples(phaseMode == 2 ? fftSize / 2 : (phaseMode == 1 ? 4 : 0));
 

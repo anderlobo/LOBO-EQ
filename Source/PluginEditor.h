@@ -58,7 +58,7 @@ private:
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };
     std::array<float, LoboEQ4AudioProcessor::fftSize * 2> fftWork {};
-    std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {};
+    std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {}, preScopeData {};
 
     juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider;
     juce::Label freqLabel, gainLabel, qLabel, dynLabel, atkLabel, relLabel;
@@ -66,7 +66,6 @@ private:
     juce::ToggleButton bypassButton { "BYP" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
 
-    // Analyzer menu controls
     juce::TextButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
     juce::ComboBox specRangeBox, specResBox, specSpeedBox;
     juce::Slider specTiltSlider;

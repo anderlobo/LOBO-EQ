@@ -9,23 +9,35 @@ LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
       apvts(*this, nullptr, "Parameters", createParameterLayout())
 {
 }
+
+int LoboEQ4AudioProcessor::slopeIndexToStages(int idx)
+{
+    static constexpr std::array<int, 6> stages { 1, 2, 3, 4, 6, 8 };
+    return stages[size_t(juce::jlimit(0, 5, idx))];
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
     for (int i = 0; i < numBands; ++i)
     {
-        auto prefix = "band" ++ "_";<juce::AudioParameterFloat>(
+        auto prefix = "band" + juce::String(i) + "_";
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "freq", "Band " + juce::String(i + 1) + " Freq",
             juce::NormalisableRange<float>(10.0f, 20000.0f, 0.1f, 0.25f), 1000.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "gain", "Band " + juce::String(i + 1) + " Gain",
             juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
-        params.push_back(prefix + "q", "Band " + ju+ 1) + " Q",.1f, 12.0f, 0.01f, 0.4f), 0.75f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            prefix + "q", "Band " + juce::String(i + 1) + " Q",
+            juce::NormalisableRange<float>(0.1f, 12.0f, 0.01f, 0.4f), 0.75f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "dyn", "Band " + juce::String(i + 1) + " Dyn",
             juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
-        params.push_back(prefix + "atk", "Band " + ju+ 1) + " Attack",.0f, 200.0f, 0.5f, 0.4f), 15.0f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            prefix + "atk", "Band " + juce::String(i + 1) + " Attack",
+            juce::NormalisableRange<float>(1.0f, 200.0f, 0.5f, 0.4f), 15.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "rel", "Band " + juce::String(i + 1) + " Release",
             juce::NormalisableRange<float>(10.0f, 1000.0f, 1.0f, 0.4f), 120.0f));
@@ -78,7 +90,8 @@ void LoboEQ4AudioProcessor::releaseResources() {}
 
 bool LoboEQ4AudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
-    return layouts.getMainOutputChannelSet() ==}
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
 
 void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer)
 {
@@ -151,7 +164,8 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         if (solo == i)
         {
-            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, safeFreq,q)); *coeffs;
+            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, safeFreq, juce::jmax(0.1f, q));
+            *filters[i][0].state = *coeffs;
         }
         else
         {

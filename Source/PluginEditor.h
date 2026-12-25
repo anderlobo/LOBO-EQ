@@ -28,6 +28,7 @@ private:
     void timerCallback() override;
     void setBandPanelVisible(bool visible);
     void setAnalyzerMenuVisible(bool visible);
+    void loadPreset(int index);
     void drawWolfLogo(juce::Graphics& g, juce::Rectangle<float> bounds);
     void drawGrid(juce::Graphics& g, juce::Rectangle<float> area);
     void drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area);
@@ -49,12 +50,18 @@ private:
     bool showBandPanel = false;
     bool showAnalyzerMenu = false;
     bool showOutputKnob = false;
+    bool showHelpOverlay = false;
+    bool isSlotB = false;
+    int currentPreset = 0;
+    juce::ValueTree stateA, stateB;
     bool hasSignal = false;
     float meterL = 0.0f, meterR = 0.0f, displayMeterDb = -99.0f;
     int meterTextCounter = 0;
 
     bool specPre = true, specPost = true, specSC = false;
     juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, analyzerBtnRect, outputGainRect;
+
+    juce::TextButton abButton { "A/B" }, copyButton { "Copy" }, prevPresetBtn { "<" }, nextPresetBtn { ">" }, helpButton { "Help" };
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };

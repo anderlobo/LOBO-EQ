@@ -127,14 +127,19 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
         int slopeIdx = static_cast<int>(apvts.getRawParameterValue(prefix + "slope")->load());
         int numStages = slopeIndexToStages(slopeIdx);
 
-        float effQ = q * (1.0f + density * 0.03f);
+        float detQ = juce::jlimit(0.5f, 32.0f, q * (1.0f + density * 0.08f) * 1.5f);
+        float filterQ = (std::abs(dynRange) > 0.05f && density > 1.0f)
+                      ? juce::jlimit(0.1f, 24.0f, q * (1.0f + density * 0.06f))
+                      : q;
+
         float dynOffset = 0.0f;
         if (std::abs(dynRange) > 0.05f)
         {
-            const auto& detSrc = (useSC && scValid) ? *scBus : mainBus;
+            bool usingExternalSC = (useSC && scValid);
+            const auto& detSrc = usingExternalSC ? *scBus : mainBus;
             detectorBuffer.copyFrom(0, 0, detSrc, 0, 0, numSamples);
             *detectorFilters[i].coefficients = *juce::dsp::IIR::Coefficients<float>::makeBandPass(
-                currentSampleRate, safeFreq, juce::jlimit(0.5f, 16.0f, effQ * 1.5f));
+                currentSampleRate, safeFreq, detQ);
             juce::dsp::AudioBlock<float> detBlock(detectorBuffer.getArrayOfWritePointers(), 1, size_t(numSamples));
             juce::dsp::ProcessContextReplacing<float> detCtx(detBlock);
             detectorFilters[i].process(detCtx);
@@ -146,7 +151,10 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
                                                    : (envState[i] * relC + bandPeak * (1.0f - relC));
 
             float envDb = juce::Decibels::gainToDecibels(envState[i], -60.0f);
-            float over = juce::jlimit(0.0f, 1.0f, (envDb + 30.0f) / 24.0f);
+            float baseThresh = usingExternalSC ? -36.0f : -30.0f;
+            float threshDb = baseThresh - (density * 0.18f);
+            float spanDb = juce::jmax(10.0f, 24.0f - (density * 0.12f));
+            float over = juce::jlimit(0.0f, 1.0f, (envDb - threshDb) / spanDb);
             dynOffset = dynRange * over;
         }
         currentDynOffsetDb[i].store(dynOffset);
@@ -154,7 +162,6 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
         float totalGainDb = juce::jlimit(-24.0f, 24.0f, gainDb + dynOffset);
         float stageGainLin = juce::Decibels::decibelsToGain(totalGainDb / float(numStages));
         float cutQ = (numStages > 1) ? 0.7071f : q;
-        float filterQ = (std::abs(dynRange) > 0.05f && density > 1.0f) ? effQ : q;
 
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
         if (solo == i)

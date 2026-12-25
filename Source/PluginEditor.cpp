@@ -8,6 +8,9 @@ namespace
         juce::Colour(0xfff97316), juce::Colour(0xffec4899), juce::Colour(0xff6366f1), juce::Colour(0xff14b8a6),
         juce::Colour(0xfffacc15), juce::Colour(0xffa855f7), juce::Colour(0xff0ea5e9), juce::Colour(0xff22c55e)
     };
+    const std::array<const char*, 5> presetNames {
+        "Equalize 4", "Vocal Clarity", "Warm Master", "Sub Cut & Air", "De-Harsh"
+    };
 }
 
 void LoboLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
@@ -49,7 +52,41 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     : AudioProcessorEditor(&p), audioProcessor(p)
 {
     setLookAndFeel(&loboLnf);
+    setResizable(true, true);
+    setResizeLimits(820, 500, 1600, 1000);
     setSize(1060, 640);
+
+    stateA = audioProcessor.apvts.copyState();
+    stateB = audioProcessor.apvts.copyState();
+
+    auto setupTopBtn = [this](juce::TextButton& b)
+    {
+        b.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff232630));
+        b.setColour(juce::TextButton::textColourOffId, juce::Colours::white.withAlpha(0.85f));
+        addAndMakeVisible(b);
+    };
+    setupTopBtn(abButton);
+    setupTopBtn(copyButton);
+    setupTopBtn(prevPresetBtn);
+    setupTopBtn(nextPresetBtn);
+    setupTopBtn(helpButton);
+
+    abButton.onClick = [this]
+    {
+        if (isSlotB) { stateB = audioProcessor.apvts.copyState(); audioProcessor.apvts.replaceState(stateA); }
+        else         { stateA = audioProcessor.apvts.copyState(); audioProcessor.apvts.replaceState(stateB); }
+        isSlotB = !isSlotB;
+        abButton.setButtonText(isSlotB ? "B" : "A");
+        repaint();
+    };
+    copyButton.onClick = [this]
+    {
+        if (isSlotB) stateA = audioProcessor.apvts.copyState();
+        else         stateB = audioProcessor.apvts.copyState();
+    };
+    prevPresetBtn.onClick = [this] { loadPreset((currentPreset + 4) % 5); };
+    nextPresetBtn.onClick = [this] { loadPreset((currentPreset + 1) % 5); };
+    helpButton.onClick    = [this] { showHelpOverlay = !showHelpOverlay; repaint(); };
 
     auto setupKnob = [](juce::Slider& s, juce::Label& l, const juce::String& text, const juce::String& suffix)
     {
@@ -200,6 +237,59 @@ LoboEQ4AudioProcessorEditor::~LoboEQ4AudioProcessorEditor()
 {
     audioProcessor.soloBand.store(-1);
     setLookAndFeel(nullptr);
+}
+
+void LoboEQ4AudioProcessorEditor::loadPreset(int index)
+{
+    currentPreset = index;
+    for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
+    {
+        auto prefix = "band" + juce::String(b) + "_";
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "created"))  p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "bypassed")) p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))      p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "density"))  p->setValueNotifyingHost(0.0f);
+    }
+
+    auto setBand = [&](int b, float freq, float gain, float q, int type, float dyn = 0.0f, float density = 0.0f)
+    {
+        auto prefix = "band" + juce::String(b) + "_";
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "freq"))    p->setValueNotifyingHost(p->convertTo0to1(freq));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "gain"))    p->setValueNotifyingHost(p->convertTo0to1(gain));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "q"))       p->setValueNotifyingHost(p->convertTo0to1(q));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))    p->setValueNotifyingHost(p->convertTo0to1(float(type)));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))     p->setValueNotifyingHost(p->convertTo0to1(dyn));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "density")) p->setValueNotifyingHost(p->convertTo0to1(density));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "created")) p->setValueNotifyingHost(1.0f);
+    };
+
+    if (index == 1) // Vocal Clarity
+    {
+        setBand(0, 90.0f, 0.0f, 0.75f, 3);
+        setBand(1, 260.0f, -2.5f, 1.4f, 0, -2.0f, 35.0f);
+        setBand(2, 3200.0f, 2.0f, 1.1f, 0);
+        setBand(3, 10000.0f, 2.5f, 0.7f, 2);
+    }
+    else if (index == 2) // Warm Master
+    {
+        setBand(0, 30.0f, 0.0f, 0.75f, 3);
+        setBand(1, 110.0f, 1.5f, 0.7f, 1);
+        setBand(2, 3500.0f, -1.2f, 1.2f, 0, -1.5f, 40.0f);
+        setBand(3, 12000.0f, 1.5f, 0.7f, 2);
+    }
+    else if (index == 3) // Sub Cut & Air
+    {
+        setBand(0, 35.0f, 0.0f, 0.75f, 3);
+        setBand(1, 14000.0f, 3.0f, 0.7f, 2);
+    }
+    else if (index == 4) // De-Harsh
+    {
+        setBand(0, 2800.0f, -1.0f, 2.2f, 0, -5.0f, 80.0f);
+        setBand(1, 5500.0f, -1.0f, 2.5f, 0, -5.0f, 80.0f);
+    }
+
+    setBandPanelVisible(false);
+    repaint();
 }
 
 void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
@@ -647,7 +737,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("EQ4", 102, 10, 40, 24, juce::Justification::left);
 
     g.setFont(juce::FontOptions(13.0f));
-    g.drawText("A/B  Copy        <        Equalize 4        >        Help", 0, 10, getWidth(), 24, juce::Justification::centred);
+    g.drawText(presetNames[size_t(currentPreset)], 0, 10, getWidth(), 24, juce::Justification::centred);
 
     g.setColour(juce::Colour(0xff262933));
     g.fillRoundedRectangle(float(getWidth() - 88), 52.0f, 44.0f, 20.0f, 4.0f);
@@ -695,6 +785,21 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(outBox, 6.0f, 1.0f);
     }
 
+    if (showHelpOverlay)
+    {
+        juce::Rectangle<float> helpBox(float(getWidth() / 2 - 190), 54.0f, 380.0f, 118.0f);
+        g.setColour(juce::Colour(0xff14161d).withAlpha(0.96f));
+        g.fillRoundedRectangle(helpBox, 8.0f);
+        g.setColour(juce::Colour(0xffeab308).withAlpha(0.6f));
+        g.drawRoundedRectangle(helpBox, 8.0f, 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.9f));
+        g.setFont(juce::FontOptions(12.0f));
+        g.drawFittedText("Doble clic: Crear banda (<=30Hz LowCut, >=15kHz HighCut)\n"
+                           "Alt + Clic: Bypass banda   |   Ctrl + Clic: Cambiar Slope\n"
+                           "Rueda del mouse: Ajustar Q   |   Clic en 0.0 dB: Output Gain",
+                           helpBox.reduced(12).toNearestInt(), juce::Justification::centredLeft, 4);
+    }
+
     g.setColour(juce::Colour(0xff14161b));
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af));
@@ -721,6 +826,12 @@ void LoboEQ4AudioProcessorEditor::resized()
 {
     int cx = getWidth() / 2;
     int py = getHeight() - 128;
+
+    abButton.setBounds(cx - 170, 10, 36, 24);
+    copyButton.setBounds(cx - 128, 10, 44, 24);
+    prevPresetBtn.setBounds(cx - 76, 10, 24, 24);
+    nextPresetBtn.setBounds(cx + 54, 10, 24, 24);
+    helpButton.setBounds(cx + 88, 10, 44, 24);
 
     bypassButton.setBounds(cx - 318, py + 4, 48, 22);
     scBandButton.setBounds(cx - 266, py + 4, 44, 22);
@@ -844,6 +955,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
         setBandPanelVisible(false);
         setAnalyzerMenuVisible(false);
         showOutputKnob = false;
+        showHelpOverlay = false;
         outputGainSlider.setVisible(false);
         repaint();
     }

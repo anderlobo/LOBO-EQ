@@ -216,14 +216,14 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
 
 float LoboEQ4AudioProcessorEditor::freqToX(float freq, juce::Rectangle<float> area) const
 {
-    float norm = (std::log10(juce::jlimit(10.0f, 30000.0f, freq)) - std::log10(10.0f)) / (std::log10(30000.0f) - std::log10(10.0f));
+    float norm = (std::log10(juce::jlimit(10.0f, 20000.0f, freq)) - std::log10(10.0f)) / (std::log10(20000.0f) - std::log10(10.0f));
     return area.getX() + norm * area.getWidth();
 }
 
 float LoboEQ4AudioProcessorEditor::xToFreq(float x, juce::Rectangle<float> area) const
 {
     float norm = juce::jlimit(0.0f, 1.0f, (x - area.getX()) / area.getWidth());
-    return 10.0f * std::pow(3000.0f, norm);
+    return 10.0f * std::pow(2000.0f, norm);
 }
 
 float LoboEQ4AudioProcessorEditor::dbToY(float db, juce::Rectangle<float> area) const
@@ -253,8 +253,8 @@ void LoboEQ4AudioProcessorEditor::drawWolfLogo(juce::Graphics& g, juce::Rectangl
 
 void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<float> area)
 {
-    const std::array<float, 12> freqs { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000 };
-    const std::array<const char*, 12> labels { "10", "20", "50", "100", "200", "500", "1k", "2k", "5k", "10k", "20k", "30k" };
+    const std::array<float, 11> freqs { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 };
+    const std::array<const char*, 11> labels { "10", "20", "50", "100", "200", "500", "1k", "2k", "5k", "10k", "20k" };
 
     g.setFont(juce::FontOptions(11.0f));
     for (size_t i = 0; i < freqs.size(); ++i)
@@ -297,7 +297,7 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
     for (size_t i = 1; i < scopeData.size(); ++i)
     {
         float freq = float(i) * float(sr) / float(LoboEQ4AudioProcessor::fftSize);
-        if (freq < 10.0f || freq > 30000.0f) continue;
+        if (freq < 10.0f || freq > 20000.0f) continue;
         float x = freqToX(freq, area);
         float y = juce::jmap(scopeData[i], 0.0f, 1.0f, area.getBottom(), area.getY());
         p.lineTo(x, y);
@@ -673,7 +673,7 @@ void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
     if (!area.contains(e.position)) return;
 
     float f = xToFreq(e.position.x, area);
-    float initType = (f <= 30.0f) ? 3.0f : (f >= 20000.0f ? 4.0f : 0.0f);
+    float initType = (f <= 30.0f) ? 3.0f : (f >= 18000.0f ? 4.0f : 0.0f);
 
     for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {

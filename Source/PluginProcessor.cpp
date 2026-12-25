@@ -24,7 +24,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
         auto prefix = "band" + juce::String(i) + "_";
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "freq", "Band " + juce::String(i + 1) + " Freq",
-            juce::NormalisableRange<float>(10.0f, 30000.0f, 0.1f, 0.25f), 1000.0f));
+            juce::NormalisableRange<float>(10.0f, 20000.0f, 0.1f, 0.25f), 1000.0f));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             prefix + "gain", "Band " + juce::String(i + 1) + " Gain",
             juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
@@ -163,6 +163,9 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& buffer
 void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    int phaseMode = static_cast<int>(apvts.getRawParameterValue("phase_mode")->load());
+    setLatencySamples(phaseMode == 2 ? fftSize / 2 : (phaseMode == 1 ? 4 : 0));
+
     updateFilters(buffer);
 
     juce::dsp::AudioBlock<float> block(buffer);

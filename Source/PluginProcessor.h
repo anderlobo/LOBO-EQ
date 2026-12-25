@@ -4,7 +4,8 @@
 #include <array>
 #include <atomic>
 
-class LoboEQ4AudioProcessor : public ju{
+class LoboEQ4AudioProcessor : public juce::AudioProcessor
+{
 public:
     static constexpr int numBands = 12;
     static constexpr int maxSlopeStages = 8;

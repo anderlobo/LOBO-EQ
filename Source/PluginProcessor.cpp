@@ -153,6 +153,7 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
                 juce::dsp::AudioBlock<float> detBlock(detectorBuffer.getArrayOfWritePointers(), 1, size_t(numSamples));
                 juce::dsp::ProcessContextReplacing<float> detCtx(detBlock);
                 detectorFilters[i].process(detCtx);
+                specDetFilters[i][size_t(sl)].process(detCtx);
             }
             const float* detData = detectorBuffer.getReadPointer(0);
             float env = envState[i];
@@ -182,7 +183,6 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
                     detectorBuffer.copyFrom(0, 0, detSrc, 0, 0, numSamples);
                     *specDetFilters[i][size_t(sl)].coefficients = *juce::dsp::IIR::Coefficients<float>::makeBandPass(
                         currentSampleRate, fSlice, sliceQ);
-                    specDetFilters[i][size_t(sl)].process(detCtx);
 
                     const float* sData = detectorBuffer.getReadPointer(0);
                     float sEnv = specEnvState[i][size_t(sl)];

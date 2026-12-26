@@ -50,7 +50,7 @@ public:
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
     std::array<std::array<std::atomic<float>, numSpecSlices>, numBands> currentSpecSliceDb {};
     std::atomic<int> soloBand { -1 };
-
+    std::atomic<bool> globalBypass { false };
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     void updateFilters(const juce::AudioBuffer<float>& mainBus, const juce::AudioBuffer<float>* scBus);

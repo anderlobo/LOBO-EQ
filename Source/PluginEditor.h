@@ -62,6 +62,7 @@ private:
 
     bool specPre = true, specPost = true, specSC = false;
     juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, analyzerBtnRect, outputGainRect;
+    juce::Rectangle<float> powerBtnRect;
 
     juce::TextButton abButton { "A/B" }, copyButton { "Copy" }, prevPresetBtn { "<" }, nextPresetBtn { ">" }, helpButton { "Help" };
 

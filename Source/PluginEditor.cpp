@@ -482,7 +482,7 @@ void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<fl
 
 void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangle<float> area)
 {
-    if (!hasSignal || (!specPre && !specPost && !specSC)) return;
+    if (!hasSignal || audioProcessor.globalBypass.load() || (!specPre && !specPost && !specSC)) return;
 
     float tilt = float(specTiltSlider.getValue());
     double sr = audioProcessor.getCurrentSampleRate();
@@ -903,7 +903,11 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
                            "Rueda del mouse: Ajustar Q   |   Clic en 0.0 dB: Output Gain",
                            helpBox.reduced(12).toNearestInt(), juce::Justification::centredLeft, 4);
     }
-
+    if (audioProcessor.globalBypass.load())
+    {
+        g.setColour(juce::Colour(0xff0d0e12).withAlpha(0.62f));
+        g.fillRect(0, 44, getWidth(), getHeight() - 76);
+    }
     g.setColour(juce::Colour(0xff14161b));
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af).withAlpha(0.75f));
@@ -925,6 +929,12 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     float outDb = audioProcessor.apvts.getRawParameterValue("output_gain")->load();
     juce::String outTxt = (outDb <= -95.0f) ? "-inf dB" : ((outDb > 0.0f ? "+" : "") + juce::String(outDb, 1) + " dB");
     g.drawText(outTxt, outputGainRect, juce::Justification::right);
+    powerBtnRect = { float(getWidth() - 106), float(getHeight() - 28), 22.0f, 24.0f };
+    bool isOff = audioProcessor.globalBypass.load();
+    g.setColour(isOff ? juce::Colour(0xff6b7280) : juce::Colour(0xffeab308));
+    g.drawEllipse(powerBtnRect.getCentreX() - 6.0f, powerBtnRect.getCentreY() - 5.0f, 12.0f, 12.0f, 1.6f);
+    g.drawLine(powerBtnRect.getCentreX(), powerBtnRect.getCentreY() - 7.0f,
+               powerBtnRect.getCentreX(), powerBtnRect.getCentreY() + 1.0f, 1.6f);
 }
 
 void LoboEQ4AudioProcessorEditor::resized()
@@ -1016,7 +1026,12 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
         repaint();
         return;
     }
-
+    if (powerBtnRect.contains(e.position))
+    {
+        audioProcessor.globalBypass.store(!audioProcessor.globalBypass.load());
+        repaint();
+        return;
+    }
     if (analyzerBtnRect.contains(e.position))
     {
         setAnalyzerMenuVisible(!showAnalyzerMenu);

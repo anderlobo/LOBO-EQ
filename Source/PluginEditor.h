@@ -75,7 +75,6 @@ private:
     juce::ComboBox typeBox, slopeBox, phaseBox;
     juce::ToggleButton bypassButton { "BYP" }, scBandButton { "SC" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
-    bool showDynSection = false;
     juce::TextButton dynToggleBtn { "Dyn" };
     juce::TextButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
     juce::ComboBox specRangeBox, specResBox, specSpeedBox;

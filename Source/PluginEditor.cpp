@@ -448,7 +448,8 @@ void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<fl
         g.setColour(juce::Colours::white.withAlpha(0.05f));
         g.drawVerticalLine(int(x), area.getY(), area.getBottom());
         g.setColour(juce::Colour(0xff9ca3af));
-        g.drawText(labels[i], int(x - 16), int(area.getBottom() + 6), 32, 16, juce::Justification::centred);
+        g.drawText(labels[i], i == 0 ? int(x + 2) : int(x - 16), int(area.getBottom() - 18), 32, 16,
+                   i == 0 ? juce::Justification::left : juce::Justification::centred);
     }
 
     for (int db = -12; db <= 12; db += 3)
@@ -799,7 +800,7 @@ void LoboEQ4AudioProcessorEditor::drawFloatingPill(juce::Graphics& g, juce::Rect
 
 int LoboEQ4AudioProcessorEditor::getPillCenterX() const
 {
-    auto area = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(22);
+    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
     auto prefix = "band" + juce::String(selectedBand) + "_";
     float freq = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
     int bx = int(freqToX(freq, area));
@@ -831,7 +832,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     g.drawText("12 dB", getWidth() - 88, 52, 44, 20, juce::Justification::centred);
 
-    auto graphArea = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(22);
+    auto graphArea = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
     drawGrid(g, graphArea);
     drawSpectrum(g, graphArea);
     drawEQCurves(g, graphArea);
@@ -999,7 +1000,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
         if (miniDelRect.contains(e.position)) { deleteBandBtn.triggerClick(); return; }
     }
 
-    auto area = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(22);
+    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
     draggingBand = -1;
     for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {
@@ -1049,7 +1050,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
 void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
 {
     if (draggingBand < 0) return;
-    auto area = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(22);
+    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
     auto prefix = "band" + juce::String(draggingBand) + "_";
 
     if (auto* fParam = audioProcessor.apvts.getParameter(prefix + "freq"))
@@ -1061,7 +1062,7 @@ void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
 
 void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
 {
-    auto area = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(22);
+    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
     if (!area.contains(e.position)) return;
 
     float f = xToFreq(e.position.x, area);

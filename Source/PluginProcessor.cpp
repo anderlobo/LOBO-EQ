@@ -363,3 +363,7 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new LoboEQ4AudioProcessor();
+}

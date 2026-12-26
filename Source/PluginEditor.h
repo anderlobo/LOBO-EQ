@@ -50,6 +50,12 @@ private:
     int draggingBand = -1;
     bool showBandPanel = false;
     bool showDynSection = false;
+    juce::Point<float> lastMousePos;
+    int hoverTicks = 0;
+    bool spectrumGrabActive = false;
+    struct GrabPeak { float freq; juce::Point<float> pos; };
+    std::vector<GrabPeak> grabPeaks;
+    void mouseMove(const juce::MouseEvent& e) override;
     bool showAnalyzerMenu = false;
     bool showOutputKnob = false;
     bool showHelpOverlay = false;

@@ -49,7 +49,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
             juce::NormalisableRange<float>(-15.0f, 15.0f, 0.05f), 0.0f));
         layout.add(std::make_unique<juce::AudioParameterFloat>(
             p + "atk", "B" + juce::String(i + 1) + " Atk",
-            juce::NormalisableRange<float>(0.1f, 200.0f, 0.1f, 0.4f), 5.0f));
+            juce::NormalisableRange<float>(0.0f, 200.0f, 0.05f, 0.4f), 5.0f));
         layout.add(std::make_unique<juce::AudioParameterFloat>(
             p + "rel", "B" + juce::String(i + 1) + " Rel",
             juce::NormalisableRange<float>(5.0f, 1000.0f, 1.0f, 0.4f), 80.0f));
@@ -149,7 +149,8 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
 
             const float* detData = detectorBuffer.getReadPointer(0);
             float env = envState[i];
-            float effAtkC = usingExternalSC ? std::exp(-1.0f / float(currentSampleRate * juce::jmax(0.00005f, atkMs * 0.0001f))) : atkC;
+            float effAtkC = (usingExternalSC && atkMs <= 0.05f) ? 0.0f
+                          : (usingExternalSC ? std::exp(-1.0f / float(currentSampleRate * (atkMs * 0.0001f))) : atkC);
             if (usingExternalSC && atkMs <= 1.5f)
                 env = juce::jmax(env, detectorBuffer.getMagnitude(0, 0, numSamples));
             for (int s = 0; s < numSamples; ++s)

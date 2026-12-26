@@ -414,27 +414,40 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
     juce::Rectangle<float> gArea(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 54));
     if (gArea.contains(lastMousePos) && !showBandPanel && draggingBand < 0 && hasSignal)
     {
-        if (++hoverTicks >= 20)
+        if (!spectrumGrabActive && ++hoverTicks >= 36)
         {
             spectrumGrabActive = true;
             grabPeaks.clear();
             const auto& src = specPost ? scopeData : preScopeData;
             double sr = audioProcessor.getCurrentSampleRate();
+            auto getSmoothed = [&](float f)
+            {
+                auto binVal = [&](float fq)
+                {
+                    int b = juce::jlimit(1, int(src.size()) - 2, int(fq * float(LoboEQ4AudioProcessor::fftSize) / float(sr)));
+                    return src[size_t(b)];
+                };
+                return binVal(f * 0.85f) * 0.2f + binVal(f) * 0.6f + binVal(f * 1.18f) * 0.2f;
+            };
+
+            std::vector<std::pair<float, GrabPeak>> candidates;
             float prev = 0.0f, cur = 0.0f, prevF = 20.0f;
-            for (float px = 4.0f; px < gArea.getWidth() - 4.0f; px += 4.0f)
+            for (float px = 8.0f; px < gArea.getWidth() - 8.0f; px += 6.0f)
             {
                 float f = xToFreq(gArea.getX() + px, gArea);
-                int b = juce::jlimit(1, int(src.size()) - 2, int(f * float(LoboEQ4AudioProcessor::fftSize) / float(sr)));
-                float next = src[size_t(b)];
-                if (cur > 0.18f && cur > prev && cur > next && grabPeaks.size() < 5)
-                {
-                    bool farEnough = true;
-                    for (auto& gp : grabPeaks)
-                        if (std::abs(gp.pos.x - (gArea.getX() + px - 4.0f)) < 48.0f) farEnough = false;
-                    if (farEnough)
-                        grabPeaks.push_back({ prevF, { gArea.getX() + px - 4.0f, juce::jmap(cur, 0.0f, 1.0f, gArea.getBottom(), gArea.getY()) } });
-                }
+                float next = getSmoothed(f);
+                if (cur > 0.15f && cur >= prev && cur > next)
+                    candidates.push_back({ cur, { prevF, { gArea.getX() + px - 6.0f, juce::jmap(cur, 0.0f, 1.0f, gArea.getBottom(), gArea.getY()) } } });
                 prev = cur; cur = next; prevF = f;
+            }
+            std::sort(candidates.begin(), candidates.end(), [](auto& a, auto& b) { return a.first > b.first; });
+            for (auto& c : candidates)
+            {
+                bool farEnough = true;
+                for (auto& gp : grabPeaks)
+                    if (std::abs(gp.pos.x - c.second.pos.x) < 60.0f) farEnough = false;
+                if (farEnough) grabPeaks.push_back(c.second);
+                if (grabPeaks.size() >= 6) break;
             }
         }
     }
@@ -1233,10 +1246,7 @@ void LoboEQ4AudioProcessorEditor::mouseWheelMove(const juce::MouseEvent&, const 
 }
 void LoboEQ4AudioProcessorEditor::mouseMove(const juce::MouseEvent& e)
 {
-    if (e.position.getDistanceFrom(lastMousePos) > 6.0f)
-    {
+    if (!spectrumGrabActive && e.position.getDistanceFrom(lastMousePos) > 6.0f)
         hoverTicks = 0;
-        spectrumGrabActive = false;
-        lastMousePos = e.position;
-    }
+    lastMousePos = e.position;
 }

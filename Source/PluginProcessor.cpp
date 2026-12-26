@@ -291,36 +291,51 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     int phaseMode = static_cast<int>(apvts.getRawParameterValue("phase_mode")->load());
     setLatencySamples(phaseMode == 2 ? fftSize / 2 : (phaseMode == 1 ? 4 : 0));
 
-    updateFilters(mainBus, scPtr);
-
-    juce::dsp::AudioBlock<float> block(mainBus);
-    juce::dsp::ProcessContextReplacing<float> context(block);
-
-    int solo = soloBand.load();
-    if (solo >= 0 && solo < numBands)
+    int totalSamples = mainBus.getNumSamples();
+    constexpr int subSize = 16;
+    for (int offset = 0; offset < totalSamples; offset += subSize)
     {
-        filters[solo][0].process(context);
-    }
-    else
-    {
-        for (int i = 0; i < numBands; ++i)
+        int chunk = juce::jmin(subSize, totalSamples - offset);
+        juce::AudioBuffer<float> mainSub(mainBus.getArrayOfWritePointers(), mainBus.getNumChannels(), offset, chunk);
+        juce::AudioBuffer<float> scSub;
+        const juce::AudioBuffer<float>* scSubPtr = nullptr;
+        if (scPtr != nullptr)
         {
-            auto prefix = "band" + juce::String(i) + "_";
-            bool created = apvts.getRawParameterValue(prefix + "created")->load() > 0.5f;
-            bool bypassed = apvts.getRawParameterValue(prefix + "bypassed")->load() > 0.5f;
-            if (created && !bypassed)
-            {
-                int slopeIdx = static_cast<int>(apvts.getRawParameterValue(prefix + "slope")->load());
-                int numStages = slopeIndexToStages(slopeIdx);
-                for (int s = 0; s < numStages; ++s)
-                    filters[i][size_t(s)].process(context);
+            scSub.setDataToReferTo(scBus.getArrayOfWritePointers(), scBus.getNumChannels(), offset, chunk);
+            scSubPtr = &scSub;
+        }
 
-                float dynRange = apvts.getRawParameterValue(prefix + "dyn")->load();
-                float density  = apvts.getRawParameterValue(prefix + "density")->load();
-                if (std::abs(dynRange) > 0.05f && density > 5.0f)
+        updateFilters(mainSub, scSubPtr);
+
+        juce::dsp::AudioBlock<float> block(mainSub);
+        juce::dsp::ProcessContextReplacing<float> context(block);
+
+        int solo = soloBand.load();
+        if (solo >= 0 && solo < numBands)
+        {
+            filters[solo][0].process(context);
+        }
+        else
+        {
+            for (int i = 0; i < numBands; ++i)
+            {
+                auto prefix = "band" + juce::String(i) + "_";
+                bool created = apvts.getRawParameterValue(prefix + "created")->load() > 0.5f;
+                bool bypassed = apvts.getRawParameterValue(prefix + "bypassed")->load() > 0.5f;
+                if (created && !bypassed)
                 {
-                    for (int sl = 0; sl < numSpecSlices; ++sl)
-                        specFilters[i][size_t(sl)].process(context);
+                    int slopeIdx = static_cast<int>(apvts.getRawParameterValue(prefix + "slope")->load());
+                    int numStages = slopeIndexToStages(slopeIdx);
+                    for (int s = 0; s < numStages; ++s)
+                        filters[i][size_t(s)].process(context);
+
+                    float dynRange = apvts.getRawParameterValue(prefix + "dyn")->load();
+                    float density  = apvts.getRawParameterValue(prefix + "density")->load();
+                    if (std::abs(dynRange) > 0.05f && density > 5.0f)
+                    {
+                        for (int sl = 0; sl < numSpecSlices; ++sl)
+                            specFilters[i][size_t(sl)].process(context);
+                    }
                 }
             }
         }
@@ -347,28 +362,4 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             fifoIndex = 0;
         }
     }
-}
-
-void LoboEQ4AudioProcessor::getStateInformation(juce::MemoryBlock& destData)
-{
-    auto state = apvts.copyState();
-    std::unique_ptr<juce::XmlElement> xml(state.createXml());
-    copyXmlToBinary(*xml, destData);
-}
-
-void LoboEQ4AudioProcessor::setStateInformation(const void* data, int sizeInBytes)
-{
-    std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
-    if (xmlState && xmlState->hasTagName(apvts.state.getType()))
-        apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
-}
-
-juce::AudioProcessorEditor* LoboEQ4AudioProcessor::createEditor()
-{
-    return new LoboEQ4AudioProcessorEditor(*this);
-}
-
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new LoboEQ4AudioProcessor();
 }

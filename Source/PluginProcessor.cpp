@@ -157,6 +157,8 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
             const float* detData = detectorBuffer.getReadPointer(0);
             float env = envState[i];
             float effAtkC = usingExternalSC ? std::exp(-1.0f / float(currentSampleRate * juce::jmax(0.00005f, atkMs * 0.0001f))) : atkC;
+            if (usingExternalSC && atkMs <= 1.5f)
+                env = juce::jmax(env, detectorBuffer.getMagnitude(0, 0, numSamples));
             for (int s = 0; s < numSamples; ++s)
             {
                 float rect = std::abs(detData[s]);

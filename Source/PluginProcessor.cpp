@@ -10,7 +10,7 @@ LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
 {
 }
 
-LoboEQ4AudioProcessor::~LoboEQ4AudioProcessor() = default;
+
 
 int LoboEQ4AudioProcessor::slopeIndexToStages(int idx)
 {
@@ -86,7 +86,7 @@ void LoboEQ4AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     juce::dsp::ProcessSpec spec { currentSampleRate, juce::uint32(samplesPerBlock), 2 };
     for (int i = 0; i < numBands; ++i)
     {
-        for (int s = 0; s < maxStages; ++s)
+        for (int s = 0; s < int(filters[i].size()); ++s)
             filters[i][size_t(s)].prepare(spec);
         for (int sl = 0; sl < numSpecSlices; ++sl)
             specFilters[i][size_t(sl)].prepare(spec);

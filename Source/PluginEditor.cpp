@@ -154,6 +154,17 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     addAndMakeVisible(deleteBandBtn);
     addAndMakeVisible(soloBandBtn);
 
+    dynToggleBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff232630));
+    dynToggleBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xff38bdf8));
+    dynToggleBtn.onClick = [this]
+    {
+        showDynSection = !showDynSection;
+        setBandPanelVisible(showBandPanel);
+        resized();
+        repaint();
+    };
+    addAndMakeVisible(dynToggleBtn);
+
     auto setupSpecBtn = [this](juce::TextButton& b, bool& state)
     {
         b.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff232630));
@@ -298,10 +309,14 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
     freqSlider.setVisible(visible); freqLabel.setVisible(visible);
     gainSlider.setVisible(visible); gainLabel.setVisible(visible);
     qSlider.setVisible(visible);    qLabel.setVisible(visible);
-    dynSlider.setVisible(visible);  dynLabel.setVisible(visible);
-    atkSlider.setVisible(visible);  atkLabel.setVisible(visible);
-    relSlider.setVisible(visible);  relLabel.setVisible(visible);
-    densitySlider.setVisible(visible); densityLabel.setVisible(visible);
+
+    bool dynVis = visible && showDynSection;
+    dynSlider.setVisible(dynVis);  dynLabel.setVisible(dynVis);
+    atkSlider.setVisible(dynVis);  atkLabel.setVisible(dynVis);
+    relSlider.setVisible(dynVis);  relLabel.setVisible(dynVis);
+    densitySlider.setVisible(dynVis); densityLabel.setVisible(dynVis);
+    dynToggleBtn.setVisible(visible);
+
     typeBox.setVisible(visible);
     slopeBox.setVisible(visible);
     bypassButton.setVisible(visible);
@@ -800,11 +815,12 @@ void LoboEQ4AudioProcessorEditor::drawFloatingPill(juce::Graphics& g, juce::Rect
 
 int LoboEQ4AudioProcessorEditor::getPillCenterX() const
 {
-    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
+    juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 86));
     auto prefix = "band" + juce::String(selectedBand) + "_";
     float freq = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
     int bx = int(freqToX(freq, area));
-    return juce::jlimit(345, juce::jmax(345, getWidth() - 345), bx);
+    int halfW = showDynSection ? 345 : 225;
+    return juce::jlimit(halfW, juce::jmax(halfW, getWidth() - halfW), bx);
 }
 
 void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
@@ -832,7 +848,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     g.drawText("12 dB", getWidth() - 88, 52, 44, 20, juce::Justification::centred);
 
-    auto graphArea = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
+    juce::Rectangle<float> graphArea(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 86));
     drawGrid(g, graphArea);
     drawSpectrum(g, graphArea);
     drawEQCurves(g, graphArea);
@@ -840,7 +856,8 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
     if (showBandPanel)
     {
-        auto pill = juce::Rectangle<float>(float(getPillCenterX() - 335), float(getHeight() - 142), 670.0f, 100.0f);
+        float pw = showDynSection ? 670.0f : 430.0f;
+        auto pill = juce::Rectangle<float>(float(getPillCenterX()) - pw * 0.5f, float(getHeight() - 142), pw, 100.0f);
         drawFloatingPill(g, pill);
     }
 
@@ -919,34 +936,43 @@ void LoboEQ4AudioProcessorEditor::resized()
     nextPresetBtn.setBounds(topCx + 54, 10, 24, 24);
     helpButton.setBounds(topCx + 88, 10, 44, 24);
 
-    bypassButton.setBounds(cx - 318, py + 4, 48, 22);
-    scBandButton.setBounds(cx - 266, py + 4, 44, 22);
-    typeBox.setBounds(cx - 318, py + 30, 96, 22);
-    slopeBox.setBounds(cx - 318, py + 56, 96, 22);
+    int halfW = showDynSection ? 335 : 215;
+    int leftX = cx - halfW + 17;
 
-    freqSlider.setBounds(cx - 212, py + 2, 56, 62);
-    freqLabel.setBounds(cx - 212, py + 64, 56, 12);
+    bypassButton.setBounds(leftX, py + 4, 48, 22);
+    scBandButton.setBounds(leftX + 52, py + 4, 44, 22);
+    typeBox.setBounds(leftX, py + 30, 96, 22);
+    slopeBox.setBounds(leftX, py + 56, 96, 22);
 
-    gainSlider.setBounds(cx - 148, py - 6, 66, 70);
-    gainLabel.setBounds(cx - 148, py + 64, 66, 12);
+    freqSlider.setBounds(leftX + 106, py + 2, 56, 62);
+    freqLabel.setBounds(leftX + 106, py + 64, 56, 12);
 
-    qSlider.setBounds(cx - 74, py + 2, 56, 62);
-    qLabel.setBounds(cx - 74, py + 64, 56, 12);
+    gainSlider.setBounds(leftX + 170, py - 6, 66, 70);
+    gainLabel.setBounds(leftX + 170, py + 64, 66, 12);
 
-    dynSlider.setBounds(cx - 12, py + 2, 56, 62);
-    dynLabel.setBounds(cx - 12, py + 64, 56, 12);
+    qSlider.setBounds(leftX + 244, py + 2, 56, 62);
+    qLabel.setBounds(leftX + 244, py + 64, 56, 12);
 
-    atkSlider.setBounds(cx + 50, py + 2, 56, 62);
-    atkLabel.setBounds(cx + 50, py + 64, 56, 12);
-
-    relSlider.setBounds(cx + 112, py + 2, 56, 62);
-    relLabel.setBounds(cx + 112, py + 64, 56, 12);
-
-    densitySlider.setBounds(cx + 174, py + 2, 56, 62);
-    densityLabel.setBounds(cx + 174, py + 64, 56, 12);
-
-    soloBandBtn.setBounds(cx + 242, py + 10, 28, 24);
-    deleteBandBtn.setBounds(cx + 276, py + 10, 28, 24);
+    if (showDynSection)
+    {
+        dynSlider.setBounds(leftX + 306, py + 2, 56, 62);
+        dynLabel.setBounds(leftX + 306, py + 64, 56, 12);
+        atkSlider.setBounds(leftX + 368, py + 2, 56, 62);
+        atkLabel.setBounds(leftX + 368, py + 64, 56, 12);
+        relSlider.setBounds(leftX + 430, py + 2, 56, 62);
+        relLabel.setBounds(leftX + 430, py + 64, 56, 12);
+        densitySlider.setBounds(leftX + 492, py + 2, 56, 62);
+        densityLabel.setBounds(leftX + 492, py + 64, 56, 12);
+        dynToggleBtn.setBounds(leftX + 558, py + 40, 62, 24);
+        soloBandBtn.setBounds(leftX + 558, py + 10, 28, 24);
+        deleteBandBtn.setBounds(leftX + 592, py + 10, 28, 24);
+    }
+    else
+    {
+        dynToggleBtn.setBounds(leftX + 312, py + 40, 62, 24);
+        soloBandBtn.setBounds(leftX + 312, py + 10, 28, 24);
+        deleteBandBtn.setBounds(leftX + 346, py + 10, 28, 24);
+    }
 
     phaseBox.setBounds(20, getHeight() - 27, 130, 22);
     outputGainSlider.setBounds(getWidth() - 84, getHeight() - 116, 68, 76);
@@ -1000,7 +1026,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
         if (miniDelRect.contains(e.position)) { deleteBandBtn.triggerClick(); return; }
     }
 
-    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
+    juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 86));
     draggingBand = -1;
     for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
     {
@@ -1050,7 +1076,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
 void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
 {
     if (draggingBand < 0) return;
-    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
+    juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 86));
     auto prefix = "band" + juce::String(draggingBand) + "_";
 
     if (auto* fParam = audioProcessor.apvts.getParameter(prefix + "freq"))
@@ -1062,7 +1088,7 @@ void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
 
 void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
 {
-    auto area = getLocalBounds().toFloat().reduced(8, 54).withTrimmedRight(32).withTrimmedBottom(0);
+    juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 86));
     if (!area.contains(e.position)) return;
 
     float f = xToFreq(e.position.x, area);

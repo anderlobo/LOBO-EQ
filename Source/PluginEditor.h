@@ -49,6 +49,7 @@ private:
     int selectedBand = 0;
     int draggingBand = -1;
     bool showBandPanel = false;
+    bool showDynSection = false;
     bool showAnalyzerMenu = false;
     bool showOutputKnob = false;
     bool showHelpOverlay = false;
@@ -74,7 +75,8 @@ private:
     juce::ComboBox typeBox, slopeBox, phaseBox;
     juce::ToggleButton bypassButton { "BYP" }, scBandButton { "SC" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
-
+    bool showDynSection = false;
+    juce::TextButton dynToggleBtn { "Dyn" };
     juce::TextButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
     juce::ComboBox specRangeBox, specResBox, specSpeedBox;
     juce::Slider specTiltSlider;

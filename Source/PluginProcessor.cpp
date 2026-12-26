@@ -10,8 +10,6 @@ LoboEQ4AudioProcessor::LoboEQ4AudioProcessor()
 {
 }
 
-
-
 int LoboEQ4AudioProcessor::slopeIndexToStages(int idx)
 {
     static constexpr int stages[6] = { 1, 2, 3, 4, 6, 8 };
@@ -88,8 +86,6 @@ void LoboEQ4AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     {
         for (int s = 0; s < int(filters[i].size()); ++s)
             filters[i][size_t(s)].prepare(spec);
-        for (int sl = 0; sl < numSpecSlices; ++sl)
-            specFilters[i][size_t(sl)].prepare(spec);
         detectorFilters[i].prepare({ currentSampleRate, juce::uint32(samplesPerBlock), 1 });
         envState[i] = 0.0f;
         currentDynOffsetDb[i].store(0.0f);
@@ -287,14 +283,6 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                     int numStages = slopeIndexToStages(slopeIdx);
                     for (int s = 0; s < numStages; ++s)
                         filters[i][size_t(s)].process(context);
-
-                    float dynRange = apvts.getRawParameterValue(prefix + "dyn")->load();
-                    float density  = apvts.getRawParameterValue(prefix + "density")->load();
-                    if (std::abs(dynRange) > 0.05f && density > 5.0f)
-                    {
-                        for (int sl = 0; sl < numSpecSlices; ++sl)
-                            specFilters[i][size_t(sl)].process(context);
-                    }
                 }
             }
         }

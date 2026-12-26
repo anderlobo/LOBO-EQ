@@ -340,6 +340,7 @@ void LoboEQ4AudioProcessorEditor::selectBand(int band)
     scAtt      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "sc", scBandButton);
 
     freqSlider.setColour(juce::Slider::rotarySliderFillColourId, bandColours[selectedBand]);
+    resized();
     repaint();
 }
 
@@ -495,19 +496,25 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
         }
         if (pts.size() < 3) return;
 
-        juce::Path p;
-        p.startNewSubPath(area.getX(), area.getBottom());
-        p.lineTo(pts[0]);
+        juce::Path fillP, strokeP;
+        fillP.startNewSubPath(area.getX(), area.getBottom());
+        fillP.lineTo(pts[0]);
+        strokeP.startNewSubPath(pts[0]);
         for (size_t i = 1; i + 1 < pts.size(); ++i)
-            p.quadraticTo(pts[i], (pts[i] + pts[i + 1]) * 0.5f);
-        p.lineTo(pts.back());
-        p.lineTo(area.getRight(), area.getBottom());
-        p.closeSubPath();
+        {
+            auto mid = (pts[i] + pts[i + 1]) * 0.5f;
+            fillP.quadraticTo(pts[i], mid);
+            strokeP.quadraticTo(pts[i], mid);
+        }
+        fillP.lineTo(pts.back());
+        strokeP.lineTo(pts.back());
+        fillP.lineTo(area.getRight(), area.getBottom());
+        fillP.closeSubPath();
 
         g.setColour(fillCol);
-        g.fillPath(p);
+        g.fillPath(fillP);
         g.setColour(strokeCol);
-        g.strokePath(p, juce::PathStrokeType(1.0f));
+        g.strokePath(strokeP, juce::PathStrokeType(1.0f));
     };
 
     if (specPre)  buildAndDraw(preScopeData, juce::Colours::white.withAlpha(0.04f), juce::Colours::white.withAlpha(0.22f));
@@ -790,6 +797,15 @@ void LoboEQ4AudioProcessorEditor::drawFloatingPill(juce::Graphics& g, juce::Rect
     g.strokePath(p, juce::PathStrokeType(1.0f));
 }
 
+int LoboEQ4AudioProcessorEditor::getPillCenterX() const
+{
+    auto area = getLocalBounds().toFloat().reduced(20, 54).withTrimmedRight(32).withTrimmedBottom(84);
+    auto prefix = "band" + juce::String(selectedBand) + "_";
+    float freq = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
+    int bx = int(freqToX(freq, area));
+    return juce::jlimit(345, juce::jmax(345, getWidth() - 345), bx);
+}
+
 void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 {
     juce::ColourGradient bg(juce::Colour(0xff17181e), 0, 0, juce::Colour(0xff0d0e12), 0, float(getHeight()), false);
@@ -823,7 +839,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
     if (showBandPanel)
     {
-        auto pill = juce::Rectangle<float>(float(getWidth() / 2 - 335), float(getHeight() - 142), 670.0f, 100.0f);
+        auto pill = juce::Rectangle<float>(float(getPillCenterX() - 335), float(getHeight() - 142), 670.0f, 100.0f);
         drawFloatingPill(g, pill);
     }
 
@@ -892,14 +908,15 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
 void LoboEQ4AudioProcessorEditor::resized()
 {
-    int cx = getWidth() / 2;
+    int topCx = getWidth() / 2;
+    int cx = getPillCenterX();
     int py = getHeight() - 128;
 
-    abButton.setBounds(cx - 170, 10, 36, 24);
-    copyButton.setBounds(cx - 128, 10, 44, 24);
-    prevPresetBtn.setBounds(cx - 76, 10, 24, 24);
-    nextPresetBtn.setBounds(cx + 54, 10, 24, 24);
-    helpButton.setBounds(cx + 88, 10, 44, 24);
+    abButton.setBounds(topCx - 170, 10, 36, 24);
+    copyButton.setBounds(topCx - 128, 10, 44, 24);
+    prevPresetBtn.setBounds(topCx - 76, 10, 24, 24);
+    nextPresetBtn.setBounds(topCx + 54, 10, 24, 24);
+    helpButton.setBounds(topCx + 88, 10, 44, 24);
 
     bypassButton.setBounds(cx - 318, py + 4, 48, 22);
     scBandButton.setBounds(cx - 266, py + 4, 44, 22);
@@ -1039,6 +1056,7 @@ void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
         fParam->setValueNotifyingHost(fParam->convertTo0to1(xToFreq(e.position.x, area)));
     if (auto* gParam = audioProcessor.apvts.getParameter(prefix + "gain"))
         gParam->setValueNotifyingHost(gParam->convertTo0to1(yToDb(e.position.y, area)));
+    resized();
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)

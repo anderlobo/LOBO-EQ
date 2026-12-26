@@ -36,6 +36,7 @@ private:
     void drawNodeMiniPill(juce::Graphics& g, juce::Rectangle<float> area);
     void drawMeters(juce::Graphics& g, juce::Rectangle<float> area);
     void drawFloatingPill(juce::Graphics& g, juce::Rectangle<float> pill);
+    int getPillCenterX() const;
 
     float freqToX(float freq, juce::Rectangle<float> area) const;
     float xToFreq(float x, juce::Rectangle<float> area) const;

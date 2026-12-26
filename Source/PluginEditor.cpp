@@ -906,6 +906,9 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 
     g.setColour(juce::Colour(0xff14161b));
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
+    g.setColour(juce::Colour(0xff9ca3af).withAlpha(0.75f));
+    g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    g.drawText("Ander El Lobo", 0, getHeight() - 28, getWidth(), 24, juce::Justification::centred);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(12.0f));
 
@@ -996,7 +999,16 @@ void LoboEQ4AudioProcessorEditor::resized()
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
-{
+{    juce::Rectangle<float> presetRect(float(getWidth() / 2 - 50), 8.0f, 100.0f, 28.0f);
+    if (presetRect.contains(e.position))
+    {
+        juce::PopupMenu m;
+        for (int i = 0; i < 5; ++i)
+            m.addItem(i + 1, i == 0 ? "Default (Flat)" : presetNames[size_t(i)], true, i == currentPreset);
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(presetRect.toNearestInt())),
+                        [this](int res) { if (res > 0) loadPreset(res - 1); });
+        return;
+    }
     if (outputGainRect.contains(e.position))
     {
         showOutputKnob = !showOutputKnob;

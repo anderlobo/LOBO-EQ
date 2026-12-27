@@ -784,13 +784,21 @@ void LoboEQ4AudioProcessorEditor::drawMeters(juce::Graphics& g, juce::Rectangle<
         float db = juce::Decibels::gainToDecibels(level, -70.0f);
         float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, -70.0f, 3.0f, 0.0f, 1.0f));
         float h = norm * (area.getHeight() - 22.0f);
+        float topY = (area.getBottom() - 18.0f) - h;
+
         juce::ColourGradient grad(juce::Colour(0xffef4444), x, area.getY() + 4.0f,
                                   juce::Colour(0xff22c55e), x, area.getBottom() - 18.0f, false);
         grad.addColour(0.25, juce::Colour(0xffeab308));
         g.setGradientFill(grad);
-        g.fillRect(x, (area.getBottom() - 18.0f) - h, 4.0f, h);
+        g.fillRect(x, topY, 3.0f, h);
+
+        if (h > 2.0f)
+        {
+            g.setColour(juce::Colours::white.withAlpha(0.85f));
+            g.fillRect(x, topY, 3.0f, 1.5f);
+        }
     };
-    drawBar(meterL, area.getX() + 4.0f);
+    drawBar(meterL, area.getX() + 5.0f);
     drawBar(meterR, area.getX() + 10.0f);
 
     juce::String dbText = (displayMeterDb <= -90.0f) ? "-inf" : juce::String(displayMeterDb, 1);
@@ -957,11 +965,11 @@ void LoboEQ4AudioProcessorEditor::resized()
     int halfW = showDynSection ? 335 : 215;
     int leftX = cx - halfW + 17;
 
-    bypassButton.setBounds(leftX, py + 4, 48, 22);
-    scBandButton.setBounds(leftX + 52, py + 4, 44, 22);
-    typeBox.setBounds(leftX, py + 28, 96, 20);
-    slopeBox.setBounds(leftX, py + 50, 96, 20);
-    placementBox.setBounds(leftX, py + 72, 96, 20);
+    bypassButton.setBounds(leftX, py + 2, 48, 20);
+    scBandButton.setBounds(leftX + 52, py + 2, 44, 20);
+    typeBox.setBounds(leftX, py + 24, 96, 18);
+    slopeBox.setBounds(leftX, py + 44, 96, 18);
+    placementBox.setBounds(leftX, py + 64, 96, 18);
 
     freqSlider.setBounds(leftX + 106, py + 2, 56, 62);
     freqLabel.setBounds(leftX + 106, py + 64, 56, 12);

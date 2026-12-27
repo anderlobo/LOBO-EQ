@@ -241,7 +241,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     selectBand(0);
     setBandPanelVisible(false);
     setAnalyzerMenuVisible(false);
-    startTimerHz(30);
+    startTimerHz(60);
 }
 
 LoboEQ4AudioProcessorEditor::~LoboEQ4AudioProcessorEditor()
@@ -390,7 +390,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         {
             float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), floorDb);
             float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
-            dst[i] = (norm > dst[i]) ? (dst[i] * 0.85f + norm * 0.15f) : (dst[i] * decay);
+            dst[i] = (norm > dst[i]) ? (dst[i] * 0.25f + norm * 0.75f) : (dst[i] * decay);
             maxVal = juce::jmax(maxVal, dst[i]);
         }
         return maxVal > 0.005f;

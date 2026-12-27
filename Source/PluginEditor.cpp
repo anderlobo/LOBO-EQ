@@ -206,7 +206,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     specTiltSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     specTiltSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 58, 18);
     specTiltSlider.setRange(-6.0, 6.0, 0.5);
-    specTiltSlider.setValue(0.0, juce::dontSendNotification);
+    specTiltSlider.setValue(4.5, juce::dontSendNotification);
     specTiltSlider.setTextValueSuffix(" dB/oct");
     specTiltSlider.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     addChildComponent(specTiltSlider);
@@ -389,7 +389,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         for (size_t i = 0; i < dst.size(); ++i)
         {
             float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), floorDb);
-            float norm = juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f);
+            float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 12.0f, 0.0f, 1.0f));
             dst[i] = (norm > dst[i]) ? (dst[i] * 0.85f + norm * 0.15f) : (dst[i] * decay);
             maxVal = juce::jmax(maxVal, dst[i]);
         }

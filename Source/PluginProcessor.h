@@ -10,8 +10,8 @@ public:
     static constexpr int numBands = 12;
     static constexpr int maxSlopeStages = 8;
     static constexpr int numSpecSlices = 8;
-    static constexpr int fftOrder = 13;
-    static constexpr int fftSize  = 1 << fftOrder; // 8192
+    static constexpr int fftOrder = 12;
+    static constexpr int fftSize  = 1 << fftOrder;
 
     LoboEQ4AudioProcessor();
     ~LoboEQ4AudioProcessor() override = default;

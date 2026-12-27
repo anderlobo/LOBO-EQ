@@ -375,7 +375,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
     int rangeId = specRangeBox.getSelectedId();
     float floorDb = (rangeId == 1) ? -60.0f : (rangeId == 3 ? -120.0f : -90.0f);
     int speedId = specSpeedBox.getSelectedId();
-    float decay = (speedId == 1) ? 0.985f : (speedId == 3 ? 0.88f : 0.95f);
+    float decay = (speedId == 1) ? 0.96f : (speedId == 3 ? 0.72f : 0.86f);
 
     auto processFFT = [&](std::array<float, LoboEQ4AudioProcessor::fftSize>& src,
                           std::array<float, LoboEQ4AudioProcessor::fftSize / 2>& dst)
@@ -761,37 +761,37 @@ void LoboEQ4AudioProcessorEditor::drawNodeMiniPill(juce::Graphics& g, juce::Rect
 
 void LoboEQ4AudioProcessorEditor::drawMeters(juce::Graphics& g, juce::Rectangle<float> area)
 {
-    g.setColour(juce::Colour(0xff0d0e12));
-    g.fillRoundedRectangle(area, 3.0f);
+    g.setColour(juce::Colour(0xff0b0c10));
+    g.fillRoundedRectangle(area, 2.0f);
 
-    const std::array<float, 6> ticks { 3.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
+    const std::array<float, 6> ticks { 0.0f, -10.0f, -20.0f, -30.0f, -40.0f, -60.0f };
     g.setColour(juce::Colour(0xff6b7280));
     g.setFont(juce::FontOptions(9.0f));
     for (float t : ticks)
     {
-        float norm = juce::jmap(t, -60.0f, 3.0f, 0.0f, 1.0f);
-        float y = (area.getBottom() - 16.0f) - norm * (area.getHeight() - 16.0f);
-        g.drawText(t > 0 ? "+3" : juce::String(int(t)), int(area.getX() - 26), int(y - 6), 22, 12, juce::Justification::right);
+        float norm = juce::jmap(t, -70.0f, 3.0f, 0.0f, 1.0f);
+        float y = (area.getBottom() - 18.0f) - norm * (area.getHeight() - 22.0f);
+        g.drawText(juce::String(int(t)), int(area.getX() - 24), int(y - 6), 20, 12, juce::Justification::right);
     }
 
     auto drawBar = [&](float level, float x)
     {
-        float db = juce::Decibels::gainToDecibels(level, -60.0f);
-        float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, -60.0f, 3.0f, 0.0f, 1.0f));
-        float h = norm * (area.getHeight() - 16.0f);
-        juce::ColourGradient grad(juce::Colour(0xffeab308), x, area.getY(),
-                                  juce::Colour(0xff65a30d), x, area.getBottom() - 16.0f, false);
+        float db = juce::Decibels::gainToDecibels(level, -70.0f);
+        float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, -70.0f, 3.0f, 0.0f, 1.0f));
+        float h = norm * (area.getHeight() - 22.0f);
+        juce::ColourGradient grad(juce::Colour(0xffef4444), x, area.getY() + 4.0f,
+                                  juce::Colour(0xff22c55e), x, area.getBottom() - 18.0f, false);
+        grad.addColour(0.25, juce::Colour(0xffeab308));
         g.setGradientFill(grad);
-        g.fillRect(x, (area.getBottom() - 16.0f) - h, 5.0f, h);
+        g.fillRect(x, (area.getBottom() - 18.0f) - h, 4.0f, h);
     };
-    drawBar(meterL, area.getX() + 3);
-    drawBar(meterR, area.getX() + 10);
+    drawBar(meterL, area.getX() + 4.0f);
+    drawBar(meterR, area.getX() + 10.0f);
 
     juce::String dbText = (displayMeterDb <= -90.0f) ? "-inf" : juce::String(displayMeterDb, 1);
     g.setColour(juce::Colour(0xff9ca3af));
     g.drawText(dbText, int(area.getX() - 6), int(area.getBottom() - 14), int(area.getWidth() + 12), 14, juce::Justification::centred);
 }
-
 void LoboEQ4AudioProcessorEditor::drawFloatingPill(juce::Graphics& g, juce::Rectangle<float> pill)
 {
     juce::Path p;

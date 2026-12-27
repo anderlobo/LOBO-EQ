@@ -179,14 +179,25 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
         float stageGainLin = juce::Decibels::decibelsToGain(totalGainDb / float(numStages));
         float cutQ = (numStages > 1) ? 0.7071f : q;
 
+        float modFreq = safeFreq;
+        if (type == 3) modFreq = juce::jlimit(10.0f, float(currentSampleRate) * 0.45f, safeFreq * std::pow(2.0f, -dynOffset / 6.0f));
+        if (type == 4) modFreq = juce::jlimit(10.0f, float(currentSampleRate) * 0.45f, safeFreq * std::pow(2.0f,  dynOffset / 6.0f));
+
         juce::dsp::IIR::Coefficients<float>::Ptr coeffs;
-        switch (type)
+        if (soloBand.load() == i)
         {
-            case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
-            case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
-            case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, safeFreq, cutQ); break;
-            case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, safeFreq, cutQ); break;
-            default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, safeFreq, q, stageGainLin); break;
+            coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(currentSampleRate, safeFreq, juce::jmax(0.5f, q));
+        }
+        else
+        {
+            switch (type)
+            {
+                case 1: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
+                case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
+                case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, modFreq, cutQ); break;
+                case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, modFreq, cutQ); break;
+                default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, safeFreq, q, stageGainLin); break;
+            }
         }
 
         for (int s = 0; s < numStages; ++s)

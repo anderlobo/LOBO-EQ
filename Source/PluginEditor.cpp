@@ -137,7 +137,10 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     typeBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
     typeBox.setColour(juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha(0.1f));
     addAndMakeVisible(typeBox);
-
+    placementBox.addItemList({ "Stereo", "Mid", "Side", "Left", "Right" }, 1);
+    placementBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
+    placementBox.setColour(juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha(0.1f));
+    addAndMakeVisible(placementBox);
     slopeBox.addItemList({ "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1);
     slopeBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff232630));
     slopeBox.setColour(juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha(0.1f));
@@ -319,6 +322,7 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
 
     typeBox.setVisible(visible);
     slopeBox.setVisible(visible);
+    placementBox.setVisible(visible);
     bypassButton.setVisible(visible);
     scBandButton.setVisible(visible);
     deleteBandBtn.setVisible(visible);
@@ -340,7 +344,7 @@ void LoboEQ4AudioProcessorEditor::selectBand(int band)
     auto prefix = "band" + juce::String(selectedBand) + "_";
 
     freqAtt.reset(); gainAtt.reset(); qAtt.reset(); dynAtt.reset(); atkAtt.reset(); relAtt.reset(); densityAtt.reset();
-    typeAtt.reset(); slopeAtt.reset(); bypassAtt.reset(); scAtt.reset();
+    typeAtt.reset(); slopeAtt.reset(); placementAtt.reset(); bypassAtt.reset(); scAtt.reset();
 
     freqAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "freq", freqSlider);
     gainAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "gain", gainSlider);
@@ -351,6 +355,7 @@ void LoboEQ4AudioProcessorEditor::selectBand(int band)
     densityAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, prefix + "density", densitySlider);
     typeAtt    = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "type", typeBox);
     slopeAtt   = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "slope", slopeBox);
+    placementAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, prefix + "placement", placementBox);
     bypassAtt  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "bypassed", bypassButton);
     scAtt      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, prefix + "sc", scBandButton);
 
@@ -954,8 +959,9 @@ void LoboEQ4AudioProcessorEditor::resized()
 
     bypassButton.setBounds(leftX, py + 4, 48, 22);
     scBandButton.setBounds(leftX + 52, py + 4, 44, 22);
-    typeBox.setBounds(leftX, py + 30, 96, 22);
-    slopeBox.setBounds(leftX, py + 56, 96, 22);
+    typeBox.setBounds(leftX, py + 28, 96, 20);
+    slopeBox.setBounds(leftX, py + 50, 96, 20);
+    placementBox.setBounds(leftX, py + 72, 96, 20);
 
     freqSlider.setBounds(leftX + 106, py + 2, 56, 62);
     freqLabel.setBounds(leftX + 106, py + 64, 56, 12);

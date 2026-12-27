@@ -74,6 +74,7 @@ private:
     juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider, densitySlider, outputGainSlider;
     juce::Label freqLabel, gainLabel, qLabel, dynLabel, atkLabel, relLabel, densityLabel;
     juce::ComboBox typeBox, slopeBox, phaseBox;
+    juce::ComboBox placementBox;
     juce::ToggleButton bypassButton { "BYP" }, scBandButton { "SC" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
     juce::TextButton dynToggleBtn { "Dyn" };
@@ -84,6 +85,7 @@ private:
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> freqAtt, gainAtt, qAtt, dynAtt, atkAtt, relAtt, densityAtt, outputGainAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt, slopeAtt, phaseAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> placementAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt, scAtt;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessorEditor)

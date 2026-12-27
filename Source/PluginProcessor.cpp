@@ -63,6 +63,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout LoboEQ4AudioProcessor::creat
         layout.add(std::make_unique<juce::AudioParameterChoice>(
             p + "slope", "B" + juce::String(i + 1) + " Slope",
             juce::StringArray{ "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 0));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(
+            p + "placement", "B" + juce::String(i + 1) + " Placement",
+            juce::StringArray{ "Stereo", "Mid", "Side", "Left", "Right" }, 0));
     }
 
     return layout;
@@ -293,8 +296,41 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 {
                     int slopeIdx = static_cast<int>(apvts.getRawParameterValue(prefix + "slope")->load());
                     int numStages = slopeIndexToStages(slopeIdx);
-                    for (int s = 0; s < numStages; ++s)
-                        filters[i][size_t(s)].process(context);
+                    int place = static_cast<int>(apvts.getRawParameterValue(prefix + "placement")->load());
+                    if (place == 0 || mainSub.getNumChannels() < 2)
+                    {
+                        for (int s = 0; s < numStages; ++s)
+                            filters[i][size_t(s)].process(context);
+                    }
+                    else if (place == 1 || place == 2)
+                    {
+                        auto* l = mainSub.getWritePointer(0);
+                        auto* r = mainSub.getWritePointer(1);
+                        for (int k = 0; k < chunk; ++k)
+                        {
+                            float m = (l[k] + r[k]) * 0.5f;
+                            float s = (l[k] - r[k]) * 0.5f;
+                            l[k] = m; r[k] = s;
+                        }
+                        int ch = (place == 1) ? 0 : 1;
+                        auto chBlock = block.getSingleChannelBlock(size_t(ch));
+                        juce::dsp::ProcessContextReplacing<float> chCtx(chBlock);
+                        for (int s = 0; s < numStages; ++s)
+                            filters[i][size_t(s)].process(chCtx);
+                        for (int k = 0; k < chunk; ++k)
+                        {
+                            float m = l[k], s = r[k];
+                            l[k] = m + s; r[k] = m - s;
+                        }
+                    }
+                    else
+                    {
+                        int ch = (place == 3) ? 0 : 1;
+                        auto chBlock = block.getSingleChannelBlock(size_t(ch));
+                        juce::dsp::ProcessContextReplacing<float> chCtx(chBlock);
+                        for (int s = 0; s < numStages; ++s)
+                            filters[i][size_t(s)].process(chCtx);
+                    }
                 }
             }
         }

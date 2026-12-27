@@ -389,7 +389,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         for (size_t i = 0; i < dst.size(); ++i)
         {
             float db = juce::Decibels::gainToDecibels(fftWork[i] / float(LoboEQ4AudioProcessor::fftSize), floorDb);
-            float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 12.0f, 0.0f, 1.0f));
+            float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
             dst[i] = (norm > dst[i]) ? (dst[i] * 0.85f + norm * 0.15f) : (dst[i] * decay);
             maxVal = juce::jmax(maxVal, dst[i]);
         }
@@ -470,7 +470,7 @@ void LoboEQ4AudioProcessorEditor::drawGrid(juce::Graphics& g, juce::Rectangle<fl
     for (int db = -12; db <= 12; db += 3)
     {
         float y = dbToY(float(db), area);
-        g.setColour(db == 0 ? juce::Colour(0xff38bdf8).withAlpha(0.45f) : juce::Colours::white.withAlpha(0.05f));
+        g.setColour(db == 0 ? juce::Colour(0xffeab308).withAlpha(0.75f) : juce::Colours::white.withAlpha(0.05f));
         g.drawHorizontalLine(int(y), area.getX(), area.getRight());
         if (db != 0)
         {
@@ -533,8 +533,8 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
         g.strokePath(strokeP, juce::PathStrokeType(1.0f));
     };
 
-    if (specPre)  buildAndDraw(preScopeData, juce::Colours::white.withAlpha(0.04f), juce::Colours::white.withAlpha(0.22f));
-    if (specPost) buildAndDraw(scopeData,    juce::Colour(0xffeab308).withAlpha(0.06f), juce::Colour(0xffeab308).withAlpha(0.50f));
+    if (specPre)  buildAndDraw(preScopeData, juce::Colours::white.withAlpha(0.03f), juce::Colours::white.withAlpha(0.16f));
+  if (specPost) buildAndDraw(scopeData,    juce::Colours::white.withAlpha(0.07f), juce::Colours::white.withAlpha(0.45f));
     if (specSC)   buildAndDraw(scScopeData,  juce::Colour(0xff38bdf8).withAlpha(0.04f), juce::Colour(0xff38bdf8).withAlpha(0.40f));
 }
 

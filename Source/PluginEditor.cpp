@@ -296,6 +296,9 @@ void LoboEQ4AudioProcessorEditor::loadPreset(int index)
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))    p->setValueNotifyingHost(p->convertTo0to1(float(type)));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))     p->setValueNotifyingHost(p->convertTo0to1(dyn));
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "density")) p->setValueNotifyingHost(p->convertTo0to1(density));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "placement")) p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "dyn"))       p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))     p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "created")) p->setValueNotifyingHost(1.0f);
     };
 
@@ -908,6 +911,13 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     drawGrid(g, graphArea);
     drawSpectrum(g, graphArea);
     drawEQCurves(g, graphArea);
+    if (isMarqueeSelecting)
+    {
+        g.setColour(juce::Colour(0x3338bdf8));
+        g.fillRect(marqueeRect);
+        g.setColour(juce::Colour(0xaa38bdf8));
+        g.drawRect(marqueeRect, 1.0f);
+    }
     drawMeters(g, { float(getWidth() - 26), graphArea.getY(), 18.0f, graphArea.getHeight() });
 
     if (showBandPanel)
@@ -1156,10 +1166,37 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
         showHelpOverlay = false;
         outputGainSlider.setVisible(false);
         repaint();
+    isMarqueeSelecting = true;
+    marqueeStart = e.position;
+    marqueeRect = { e.position.x, e.position.y, 0.0f, 0.0f };
+    multiSelectedBands.clear();
+    repaint();
     }
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
+ if (isMarqueeSelecting)
+    {
+        marqueeRect = juce::Rectangle<float>(marqueeStart, e.position);
+        multiSelectedBands.clear();
+        juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 54));
+        for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
+        {
+            auto prefix = "band" + juce::String(b) + "_";
+            if (audioProcessor.apvts.getRawParameterValue(prefix + "created")->load() > 0.5f)
+            {
+                float f = audioProcessor.apvts.getRawParameterValue(prefix + "freq")->load();
+                float g = audioProcessor.apvts.getRawParameterValue(prefix + "gain")->load();
+                int t = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "type")->load());
+                float bx = freqToX(f, area);
+                float by = (t == 3 || t == 4) ? dbToY(0.0f, area) : dbToY(g, area);
+                if (marqueeRect.contains(bx, by))
+                    multiSelectedBands.push_back(b);
+            }
+        }
+        repaint();
+        return;
+    }
 {
     if (draggingBand < 0) return;
     juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 54));
@@ -1214,5 +1251,13 @@ void LoboEQ4AudioProcessorEditor::mouseWheelMove(const juce::MouseEvent&, const 
     {
         float cur = qParam->getValue();
         qParam->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, cur + wheel.deltaY * 0.25f));
+    }
+}
+void LoboEQ4AudioProcessorEditor::mouseUp(const juce::MouseEvent&)
+{
+    if (isMarqueeSelecting)
+    {
+        isMarqueeSelecting = false;
+        repaint();
     }
 }

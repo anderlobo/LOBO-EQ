@@ -28,7 +28,9 @@ void LoboLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int widt
     g.strokePath(bgArc, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     juce::Path valArc;
-    valArc.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, rotaryStartAngle, angle, true);
+    float startA = (slider.getMinimum() < 0.0) ? (rotaryStartAngle + rotaryEndAngle) * 0.5f : rotaryStartAngle;
+    if (std::abs(angle - startA) > 0.01f)
+        valArc.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, juce::jmin(startA, angle), juce::jmax(startA, angle), true);
     g.setColour(slider.findColour(juce::Slider::rotarySliderFillColourId));
     g.strokePath(valArc, juce::PathStrokeType(2.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
@@ -1051,17 +1053,17 @@ void LoboEQ4AudioProcessorEditor::resized()
         relLabel.setBounds(leftX + 430, py + 64, 56, 12);
         densitySlider.setBounds(leftX + 492, py + 2, 56, 62);
         densityLabel.setBounds(leftX + 492, py + 64, 56, 12);
-        dynToggleBtn.setBounds(leftX + 558, py + 40, 62, 24);
-        soloBandBtn.setBounds(leftX + 558, py + 10, 28, 24);
-        deleteBandBtn.setBounds(leftX + 592, py + 10, 28, 24);
-        splitBandBtn.setBounds(leftX + 558, py + 58, 48, 18);
+        dynToggleBtn.setBounds(leftX + 558, py + 32, 62, 20);
+        soloBandBtn.setBounds(leftX + 558, py + 6, 28, 20);
+        deleteBandBtn.setBounds(leftX + 592, py + 6, 28, 20);
+        splitBandBtn.setBounds(leftX + 558, py + 58, 62, 20);
     }
     else
     {
-        dynToggleBtn.setBounds(leftX + 312, py + 40, 62, 24);
-        soloBandBtn.setBounds(leftX + 312, py + 10, 28, 24);
-        deleteBandBtn.setBounds(leftX + 346, py + 10, 28, 24);
-        splitBandBtn.setBounds(leftX + 312, py + 58, 48, 18);
+        soloBandBtn.setBounds(leftX + 312, py + 6, 28, 20);
+        deleteBandBtn.setBounds(leftX + 346, py + 6, 28, 20);
+        dynToggleBtn.setBounds(leftX + 312, py + 32, 62, 20);
+        splitBandBtn.setBounds(leftX + 312, py + 58, 62, 20);
     }
 
     phaseBox.setBounds(20, getHeight() - 27, 130, 22);

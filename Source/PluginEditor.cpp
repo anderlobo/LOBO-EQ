@@ -1209,7 +1209,7 @@ void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
         gParam->setValueNotifyingHost(gParam->convertTo0to1(yToDb(e.position.y, area)));
     resized();
 }
-
+}
 void LoboEQ4AudioProcessorEditor::mouseDoubleClick(const juce::MouseEvent& e)
 {
     juce::Rectangle<float> area(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 54));

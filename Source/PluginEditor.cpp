@@ -252,6 +252,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "density"))  p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "type"))     p->setValueNotifyingHost(0.0f);
         if (auto* p = audioProcessor.apvts.getParameter(prefix + "slope"))    p->setValueNotifyingHost(0.0f);
+        if (auto* p = audioProcessor.apvts.getParameter(prefix + "placement")) p->setValueNotifyingHost(0.0f);
         if (audioProcessor.soloBand.load() == selectedBand)
             audioProcessor.soloBand.store(-1);
         setBandPanelVisible(false);

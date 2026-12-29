@@ -612,6 +612,14 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
             float f = xToFreq(area.getX() + px, area);
             double magS = std::pow(staticCoeffs->getMagnitudeForFrequency(f, sr), double(numStages));
             double magD = std::pow(dynCoeffs->getMagnitudeForFrequency(f, sr), double(numStages));
+            if (type == 0 && numStages > 1)
+            {
+                float ratio = juce::jmax(f / safeFreq, safeFreq / f);
+                float bw = 1.0f / (2.0f * q);
+                float roll = 1.0f / (1.0f + std::pow(std::log2(ratio) / bw, float(numStages * 2)));
+                magS = juce::Decibels::decibelsToGain(gain * roll);
+                magD = juce::Decibels::decibelsToGain(totalBandGain * roll);
+            }
             float dbS = juce::Decibels::gainToDecibels(float(magS), -15.0f);
             float dbD = juce::Decibels::gainToDecibels(float(magD), -15.0f);
 
@@ -838,11 +846,11 @@ int LoboEQ4AudioProcessorEditor::getPillCenterX() const
 
 void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
 {
-    juce::ColourGradient bg(juce::Colour(0xff17181e), 0, 0, juce::Colour(0xff0d0e12), 0, float(getHeight()), false);
+    juce::ColourGradient bg(juce::Colour(0xff1a171c), 0, 0, juce::Colour(0xff121014), 0, float(getHeight()), false);
     g.setGradientFill(bg);
     g.fillAll();
 
-    g.setColour(juce::Colour(0xff1b1d24));
+    g.setColour(juce::Colour(0xff1e1a20));
     g.fillRect(0, 0, getWidth(), 44);
     drawWolfLogo(g, { 16.0f, 10.0f, 24.0f, 24.0f });
     g.setColour(juce::Colours::white);
@@ -921,7 +929,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
         g.setColour(juce::Colour(0xff0d0e12).withAlpha(0.62f));
         g.fillRect(0, 44, getWidth(), getHeight() - 76);
     }
-    g.setColour(juce::Colour(0xff14161b));
+    g.setColour(juce::Colour(0xff151217));
     g.fillRect(0, getHeight() - 32, getWidth(), 32);
     g.setColour(juce::Colour(0xff9ca3af).withAlpha(0.75f));
     g.setFont(juce::FontOptions(12.0f, juce::Font::bold));

@@ -725,12 +725,14 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
             g.setColour(juce::Colours::white);
             g.drawEllipse(bx - 7, by - 7, 14, 14, 1.5f);
         }
-       if (place > 0)
+        if (place > 0)
         {
             const char* badges[5] = { "", "M", "S", "L", "R" };
-            g.setColour(juce::Colours::black);
+            g.setColour(juce::Colour(0xff141218).withAlpha(0.85f));
+            g.fillRoundedRectangle(bx - 7.0f, by - 22.0f, 14.0f, 12.0f, 3.0f);
+            g.setColour(col);
             g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-            g.drawText(badges[place], int(bx - 6), int(by - 6), 12, 12, juce::Justification::centred);
+            g.drawText(badges[place], int(bx - 7), int(by - 22), 14, 12, juce::Justification::centred);
         }
     }
 
@@ -1034,14 +1036,14 @@ void LoboEQ4AudioProcessorEditor::resized()
         dynToggleBtn.setBounds(leftX + 558, py + 40, 62, 24);
         soloBandBtn.setBounds(leftX + 558, py + 10, 28, 24);
         deleteBandBtn.setBounds(leftX + 592, py + 10, 28, 24);
-        splitBandBtn.setBounds(leftX + 558, py + 68, 62, 20);
+        splitBandBtn.setBounds(leftX + 558, py + 58, 48, 18);
     }
     else
     {
         dynToggleBtn.setBounds(leftX + 312, py + 40, 62, 24);
         soloBandBtn.setBounds(leftX + 312, py + 10, 28, 24);
         deleteBandBtn.setBounds(leftX + 346, py + 10, 28, 24);
-        splitBandBtn.setBounds(leftX + 312, py + 68, 62, 20);
+        splitBandBtn.setBounds(leftX + 312, py + 58, 48, 18);
     }
 
     phaseBox.setBounds(20, getHeight() - 27, 130, 22);

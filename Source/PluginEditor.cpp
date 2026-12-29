@@ -445,6 +445,20 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         hasSignal = processFFT(audioProcessor.fftData, scopeData);
         audioProcessor.nextFFTBlockReady.store(false);
     }
+    if (audioProcessor.nextLowFFTBlockReady.load())
+    {
+        std::array<float, LoboEQ4AudioProcessor::lowFftSize * 2> lowWork {};
+        std::copy(audioProcessor.lowFftData.begin(), audioProcessor.lowFftData.begin() + LoboEQ4AudioProcessor::lowFftSize, lowWork.begin());
+        audioProcessor.nextLowFFTBlockReady.store(false);
+        lowWindow.multiplyWithWindowingTable(lowWork.data(), size_t(LoboEQ4AudioProcessor::lowFftSize));
+        lowForwardFFT.performFrequencyOnlyForwardTransform(lowWork.data());
+        for (int i = 0; i < LoboEQ4AudioProcessor::lowFftSize / 2; ++i)
+        {
+            float db = juce::Decibels::gainToDecibels(lowWork[size_t(i)] * 5.0f / float(LoboEQ4AudioProcessor::lowFftSize), floorDb);
+            float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
+            lowScopeData[size_t(i)] = (norm > lowScopeData[size_t(i)]) ? (lowScopeData[size_t(i)] * 0.25f + norm * 0.75f) : (lowScopeData[size_t(i)] * decay);
+        }
+    }
     repaint();
 }
 
@@ -524,6 +538,13 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
 
     auto sampleSmooth = [&](const std::array<float, LoboEQ4AudioProcessor::fftSize / 2>& data, float freq)
     {
+        if (&data == &scopeData && freq < 600.0f)
+        {
+            float binF = freq * float(LoboEQ4AudioProcessor::lowFftSize) / float(sr);
+            int b0 = juce::jlimit(0, int(lowScopeData.size()) - 2, int(binF));
+            float frac = binF - float(b0);
+            return lowScopeData[size_t(b0)] * (1.0f - frac) + lowScopeData[size_t(b0 + 1)] * frac;
+        }
         float exactBin = freq * float(LoboEQ4AudioProcessor::fftSize) / float(sr);
         int b0 = juce::jlimit(1, int(data.size()) - 2, int(exactBin));
         float frac = exactBin - float(b0);

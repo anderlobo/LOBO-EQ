@@ -12,6 +12,8 @@ public:
     static constexpr int numSpecSlices = 8;
     static constexpr int fftOrder = 12;
     static constexpr int fftSize  = 1 << fftOrder;
+    static constexpr int lowFftOrder = 14;
+    static constexpr int lowFftSize  = 1 << lowFftOrder;
 
     LoboEQ4AudioProcessor();
     ~LoboEQ4AudioProcessor() override = default;
@@ -46,6 +48,10 @@ public:
 
     std::array<float, fftSize> fftData {}, preFftData {}, scFftData {};
     std::atomic<bool> nextFFTBlockReady { false }, nextPreFFTBlockReady { false }, nextSCFFTBlockReady { false };
+    std::array<float, lowFftSize> lowFifo {};
+    std::array<float, lowFftSize * 2> lowFftData {};
+    int lowFifoIndex = 0;
+    std::atomic<bool> nextLowFFTBlockReady { false };
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
     std::array<std::array<std::atomic<float>, numSpecSlices>, numBands> currentSpecSliceDb {};

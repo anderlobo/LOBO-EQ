@@ -72,6 +72,9 @@ private:
     juce::TextButton abButton { "A/B" }, copyButton { "Copy" }, prevPresetBtn { "<" }, nextPresetBtn { ">" }, helpButton { "Help" };
 
     juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
+    juce::dsp::FFT lowForwardFFT { LoboEQ4AudioProcessor::lowFftOrder };
+    juce::dsp::WindowingFunction<float> lowWindow { size_t(LoboEQ4AudioProcessor::lowFftSize), juce::dsp::WindowingFunction<float>::hann };
+    std::array<float, LoboEQ4AudioProcessor::lowFftSize / 2> lowScopeData {};
     juce::dsp::WindowingFunction<float> window { LoboEQ4AudioProcessor::fftSize, juce::dsp::WindowingFunction<float>::hann };
     std::array<float, LoboEQ4AudioProcessor::fftSize * 2> fftWork {};
     std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {}, preScopeData {}, scScopeData {};

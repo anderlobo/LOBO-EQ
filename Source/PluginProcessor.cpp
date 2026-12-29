@@ -181,6 +181,7 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
         float totalGainDb = juce::jlimit(-24.0f, 24.0f, gainDb + dynOffset);
         float stageGainLin = juce::Decibels::decibelsToGain(totalGainDb / float(numStages));
         float cutQ = (numStages > 1) ? 0.7071f : q;
+        float bellQ = (type == 0 && numStages > 1) ? juce::jmax(0.1f, q / std::pow(float(numStages), 0.35f)) : q;
 
         float modFreq = safeFreq;
         if (type == 3) modFreq = juce::jlimit(10.0f, float(currentSampleRate) * 0.45f, safeFreq * std::pow(2.0f, -dynOffset / 6.0f));
@@ -199,7 +200,7 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
                 case 2: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(currentSampleRate, safeFreq, q, stageGainLin); break;
                 case 3: coeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, modFreq, cutQ); break;
                 case 4: coeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, modFreq, cutQ); break;
-                default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, safeFreq, q, stageGainLin); break;
+                default: coeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(currentSampleRate, safeFreq, bellQ, stageGainLin); break;
             }
         }
 

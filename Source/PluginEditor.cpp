@@ -209,7 +209,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     specTiltSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     specTiltSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 58, 18);
     specTiltSlider.setRange(-6.0, 6.0, 0.5);
-    specTiltSlider.setValue(4.5, juce::dontSendNotification);
+    specTiltSlider.setValue(0.0, juce::dontSendNotification);
     specTiltSlider.setTextValueSuffix(" dB/oct");
     specTiltSlider.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     addChildComponent(specTiltSlider);
@@ -585,7 +585,7 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         float totalBandGain = bypassed ? gain : juce::jlimit(-24.0f, 24.0f, gain + dynOffset);
         float stageGainLin  = juce::Decibels::decibelsToGain(totalBandGain / float(numStages));
         float cutQ = (numStages > 1) ? 0.7071f : q;
-
+        float bellQ = (type == 0 && numStages > 1) ? juce::jmax(0.1f, q / std::pow(float(numStages), 0.35f)) : q;
         auto makeCoeffs = [&](float gLin) -> juce::dsp::IIR::Coefficients<float>::Ptr
         {
             switch (type)
@@ -594,7 +594,7 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
                 case 2: return juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, safeFreq, q, gLin);
                 case 3: return juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, safeFreq, cutQ);
                 case 4: return juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, safeFreq, cutQ);
-                default: return juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, safeFreq, q, gLin);
+                default: return juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, safeFreq, bellQ, gLin);
             }
         };
 

@@ -1175,6 +1175,7 @@ void LoboEQ4AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
 }
 
 void LoboEQ4AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
+{
  if (isMarqueeSelecting)
     {
         marqueeRect = juce::Rectangle<float>(marqueeStart, e.position);

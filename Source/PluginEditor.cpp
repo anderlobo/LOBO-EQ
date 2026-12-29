@@ -422,7 +422,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         float maxVal = 0.0f;
         for (size_t i = 0; i < dst.size(); ++i)
         {
-            float db = juce::Decibels::gainToDecibels(fftWork[i] * 4.0f / float(LoboEQ4AudioProcessor::fftSize), floorDb);
+            float db = juce::Decibels::gainToDecibels(fftWork[i] * 8.0f / float(LoboEQ4AudioProcessor::fftSize), floorDb);
             float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
             dst[i] = (norm > dst[i]) ? (dst[i] * 0.25f + norm * 0.75f) : (dst[i] * decay);
             maxVal = juce::jmax(maxVal, dst[i]);
@@ -537,9 +537,8 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
         for (float px = 0.0f; px <= area.getWidth(); px += 1.5f)
         {
             float freq = xToFreq(area.getX() + px, area);
-            float v = (sampleSmooth(data, freq * 0.92f) * 0.25f +
-                       sampleSmooth(data, freq)         * 0.50f +
-                       sampleSmooth(data, freq * 1.08f) * 0.25f);
+            float v = sampleSmooth(data, freq);
+
             float tiltOffset = (tilt * std::log2(freq / 1000.0f)) / 90.0f;
             float val = juce::jlimit(0.0f, 1.0f, v + tiltOffset);
             pts.push_back({ area.getX() + px, juce::jmap(val, 0.0f, 1.0f, area.getBottom(), area.getY()) });

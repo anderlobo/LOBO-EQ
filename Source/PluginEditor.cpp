@@ -167,7 +167,29 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
         repaint();
     };
     addAndMakeVisible(dynToggleBtn);
-
+    splitBandBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff232630));
+    splitBandBtn.setColour(juce::TextButton::textColourOffId, juce::Colours::white.withAlpha(0.85f));
+    splitBandBtn.onClick = [this]
+    {
+        auto srcP = "band" + juce::String(selectedBand) + "_";
+        if (auto* p = audioProcessor.apvts.getParameter(srcP + "placement")) p->setValueNotifyingHost(p->convertTo0to1(1.0f)); // Mid
+        for (int b = 0; b < LoboEQ4AudioProcessor::numBands; ++b)
+        {
+            auto dstP = "band" + juce::String(b) + "_";
+            if (audioProcessor.apvts.getRawParameterValue(dstP + "created")->load() < 0.5f)
+            {
+                for (auto* key : { "freq", "gain", "q", "type", "slope", "dyn", "atk", "rel", "density" })
+                    if (auto* dp = audioProcessor.apvts.getParameter(dstP + key))
+                        dp->setValueNotifyingHost(audioProcessor.apvts.getParameter(srcP + key)->getValue());
+                if (auto* dp = audioProcessor.apvts.getParameter(dstP + "placement")) dp->setValueNotifyingHost(dp->convertTo0to1(2.0f)); // Side
+                if (auto* dp = audioProcessor.apvts.getParameter(dstP + "bypassed"))  dp->setValueNotifyingHost(0.0f);
+                if (auto* dp = audioProcessor.apvts.getParameter(dstP + "created"))   dp->setValueNotifyingHost(1.0f);
+                break;
+            }
+        }
+        repaint();
+    };
+    addAndMakeVisible(splitBandBtn);
     auto setupSpecBtn = [this](juce::TextButton& b, bool& state)
     {
         b.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff232630));
@@ -323,6 +345,7 @@ void LoboEQ4AudioProcessorEditor::setBandPanelVisible(bool visible)
     typeBox.setVisible(visible);
     slopeBox.setVisible(visible);
     placementBox.setVisible(visible);
+    splitBandBtn.setVisible(visible);
     bypassButton.setVisible(visible);
     scBandButton.setVisible(visible);
     deleteBandBtn.setVisible(visible);
@@ -638,7 +661,10 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         fill.lineTo(area.getRight(), zeroY);
         fill.closeSubPath();
 
-        auto col = bypassed ? juce::Colour(0xff6b7280) : bandColours[b];
+        int place = static_cast<int>(audioProcessor.apvts.getRawParameterValue(prefix + "placement")->load());
+        juce::Colour placeCol = (place == 1) ? juce::Colour(0xffeab308) : (place == 2) ? juce::Colour(0xff38bdf8)
+                              : (place == 3) ? juce::Colour(0xff22c55e) : (place == 4) ? juce::Colour(0xfff43f5e) : bandColours[b];
+        auto col = bypassed ? juce::Colour(0xff6b7280) : placeCol;
         if (type != 3 && type != 4)
         {
             g.setColour(col.withAlpha(bypassed ? 0.06f : 0.18f));
@@ -698,6 +724,13 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
         {
             g.setColour(juce::Colours::white);
             g.drawEllipse(bx - 7, by - 7, 14, 14, 1.5f);
+        }
+       if (place > 0)
+        {
+            const char* badges[5] = { "", "M", "S", "L", "R" };
+            g.setColour(juce::Colours::black);
+            g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+            g.drawText(badges[place], int(bx - 6), int(by - 6), 12, 12, juce::Justification::centred);
         }
     }
 
@@ -1001,12 +1034,14 @@ void LoboEQ4AudioProcessorEditor::resized()
         dynToggleBtn.setBounds(leftX + 558, py + 40, 62, 24);
         soloBandBtn.setBounds(leftX + 558, py + 10, 28, 24);
         deleteBandBtn.setBounds(leftX + 592, py + 10, 28, 24);
+        splitBandBtn.setBounds(leftX + 558, py + 68, 62, 20);
     }
     else
     {
         dynToggleBtn.setBounds(leftX + 312, py + 40, 62, 24);
         soloBandBtn.setBounds(leftX + 312, py + 10, 28, 24);
         deleteBandBtn.setBounds(leftX + 346, py + 10, 28, 24);
+        splitBandBtn.setBounds(leftX + 312, py + 68, 62, 20);
     }
 
     phaseBox.setBounds(20, getHeight() - 27, 130, 22);

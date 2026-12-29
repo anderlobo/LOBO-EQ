@@ -63,6 +63,10 @@ private:
     bool specPre = true, specPost = true, specSC = false;
     juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, analyzerBtnRect, outputGainRect;
     juce::Rectangle<float> powerBtnRect;
+    bool isMarqueeSelecting = false;
+    juce::Point<float> marqueeStart;
+    juce::Rectangle<float> marqueeRect;
+    std::vector<int> multiSelectedBands;
 
     juce::TextButton abButton { "A/B" }, copyButton { "Copy" }, prevPresetBtn { "<" }, nextPresetBtn { ">" }, helpButton { "Help" };
 
@@ -78,6 +82,7 @@ private:
     juce::ToggleButton bypassButton { "BYP" }, scBandButton { "SC" };
     juce::TextButton deleteBandBtn { "X" }, soloBandBtn { "S" };
     juce::TextButton dynToggleBtn { "Dyn" };
+    juce::TextButton splitBandBtn { "Split" };
     juce::TextButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
     juce::ComboBox specRangeBox, specResBox, specSpeedBox;
     juce::Slider specTiltSlider;

@@ -67,14 +67,26 @@ public:
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
 
-    std::array<float, fftSize> fftData {}, preFftData {}, scFftData {};
-    std::atomic<bool> nextFFTBlockReady { false }, nextPreFFTBlockReady { false }, nextSCFFTBlockReady { false };
-
-    std::array<float, lowFftSize> lowFifo {}, lowPreFifo {};
-    std::array<float, lowFftSize * 2> lowFftData {}, lowPreFftData {};
-    int lowFifoIndex = 0, lowPreFifoIndex = 0;
-    int lowWriteIdx = 0, lowPreWriteIdx = 0;
-    std::atomic<bool> nextLowFFTBlockReady { false }, nextLowPreFFTBlockReady { false };
+    // Buffer circular para el analizador: el editor lee la ventana mas reciente en cada cuadro
+    struct AnalyzerRing
+    {
+        static constexpr int size = 1 << 15;
+        std::array<std::atomic<float>, size> data {};
+        std::atomic<juce::uint32> written { 0 };
+        void push(float x) noexcept
+        {
+            const auto w = written.load(std::memory_order_relaxed);
+            data[w & (size - 1)].store(x, std::memory_order_relaxed);
+            written.store(w + 1, std::memory_order_release);
+        }
+        void copyLatest(float* dst, int n) const noexcept
+        {
+            const auto start = written.load(std::memory_order_acquire) - juce::uint32(n);
+            for (int i = 0; i < n; ++i)
+                dst[i] = data[(start + juce::uint32(i)) & (size - 1)].load(std::memory_order_relaxed);
+        }
+    };
+    AnalyzerRing preRing, postRing, scRing;
 
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};
@@ -99,8 +111,6 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outGainSmoothed { 1.0f };
     float autoGainEnv = 1.0f;
 
-    std::array<float, fftSize> fifo {}, preFifo {}, scFifo {};
-    int fifoIndex = 0, preFifoIndex = 0, scFifoIndex = 0;
 
     juce::dsp::FFT linFFT { linFftOrder };
     std::array<std::array<juce::dsp::Complex<float>, linFftSize>, 2> linKernelFreq {};

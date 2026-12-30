@@ -428,30 +428,7 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     {
         float mono = (preL[i] + preR[i]) * 0.5f;
         preRmsSq += mono * mono;
-        preFifo[preFifoIndex++] = mono;
-        if (preFifoIndex == fftSize)
-        {
-            if (!nextPreFFTBlockReady.load())
-            {
-                std::copy(preFifo.begin(), preFifo.end(), preFftData.begin());
-                nextPreFFTBlockReady.store(true);
-            }
-            preFifoIndex = 0;
-        }
-
-        lowPreFifo[size_t(lowPreWriteIdx)] = mono;
-        lowPreWriteIdx = (lowPreWriteIdx + 1) & (lowFftSize - 1);
-        if (++lowPreFifoIndex >= 2048)
-        {
-            if (!nextLowPreFFTBlockReady.load())
-            {
-                int firstPart = lowFftSize - lowPreWriteIdx;
-                std::copy(lowPreFifo.begin() + lowPreWriteIdx, lowPreFifo.end(), lowPreFftData.begin());
-                std::copy(lowPreFifo.begin(), lowPreFifo.begin() + lowPreWriteIdx, lowPreFftData.begin() + firstPart);
-                nextLowPreFFTBlockReady.store(true);
-            }
-            lowPreFifoIndex = 0;
-        }
+        preRing.push(mono);
     }
 
     juce::AudioBuffer<float> scBus;
@@ -466,18 +443,9 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             const auto* scR = scBus.getNumChannels() > 1 ? scBus.getReadPointer(1) : scL;
             for (int i = 0; i < scBus.getNumSamples(); ++i)
             {
-                scFifo[scFifoIndex++] = (scL[i] + scR[i]) * 0.5f;
-                if (scFifoIndex == fftSize)
-                {
-                    if (!nextSCFFTBlockReady.load())
-                    {
-                        std::copy(scFifo.begin(), scFifo.end(), scFftData.begin());
-                        nextSCFFTBlockReady.store(true);
-                    }
-                    scFifoIndex = 0;
-                }
-            }
+                scRing.push((scL[i] + scR[i]) * 0.5f);
         }
+    }
     }
 
     bool anySpectralActive = false;
@@ -821,30 +789,7 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     for (int i = 0; i < totalSamples; ++i)
     {
         float mono = (chL[i] + chR[i]) * 0.5f;
-        fifo[fifoIndex++] = mono;
-        if (fifoIndex == fftSize)
-        {
-            if (!nextFFTBlockReady.load())
-            {
-                std::copy(fifo.begin(), fifo.end(), fftData.begin());
-                nextFFTBlockReady.store(true);
-            }
-            fifoIndex = 0;
-        }
-
-        lowFifo[size_t(lowWriteIdx)] = mono;
-        lowWriteIdx = (lowWriteIdx + 1) & (lowFftSize - 1);
-        if (++lowFifoIndex >= 2048)
-        {
-            if (!nextLowFFTBlockReady.load())
-            {
-                int firstPart = lowFftSize - lowWriteIdx;
-                std::copy(lowFifo.begin() + lowWriteIdx, lowFifo.end(), lowFftData.begin());
-                std::copy(lowFifo.begin(), lowFifo.begin() + lowWriteIdx, lowFftData.begin() + firstPart);
-                nextLowFFTBlockReady.store(true);
-            }
-            lowFifoIndex = 0;
-        }
+        postRing.push((chL[i] + chR[i]) * 0.5f);
     }
 }
 

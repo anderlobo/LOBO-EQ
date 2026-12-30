@@ -51,13 +51,17 @@ private:
     LoboEQ4AudioProcessor& audioProcessor;
     LoboLookAndFeel lnf;
 
-    juce::dsp::FFT forwardFFT { LoboEQ4AudioProcessor::fftOrder };
-    juce::dsp::WindowingFunction<float> window { size_t(LoboEQ4AudioProcessor::fftSize), juce::dsp::WindowingFunction<float>::hann };
-    std::array<float, LoboEQ4AudioProcessor::fftSize / 2> scopeData {}, preScopeData {}, scScopeData {};
+    static constexpr int numPoints = 640;
+    using Trace = std::array<float, numPoints>;
+    Trace scopeData {}, preScopeData {}, scScopeData {}, grabScopeData {};
+    static float pointFreq(int i) { return 10.0f * std::pow(2000.0f, float(i) / float(numPoints - 1)); }
+    static int pointIndex(float f) { return juce::jlimit(0, numPoints - 1, juce::roundToInt(std::log(f / 10.0f) / std::log(2000.0f) * float(numPoints - 1))); }
+    std::unique_ptr<juce::dsp::FFT> anFft;
+    std::vector<float> anWork;
+    std::vector<double> anCum;
+    juce::uint32 lastPre = 0, lastPost = 0, lastSc = 0;
+    void updateTrace(const LoboEQ4AudioProcessor::AnalyzerRing&, juce::uint32& last, Trace&, float dt, float floorDb);
 
-    juce::dsp::FFT lowForwardFFT { LoboEQ4AudioProcessor::lowFftOrder };
-    juce::dsp::WindowingFunction<float> lowWindow { size_t(LoboEQ4AudioProcessor::lowFftSize), juce::dsp::WindowingFunction<float>::hann };
-    std::array<float, LoboEQ4AudioProcessor::lowFftSize / 2> lowScopeData {}, lowPreScopeData {};
 
     bool hasSignal = false;
     float meterL = 0.0f, meterR = 0.0f;
@@ -119,8 +123,6 @@ private:
     float grabFreq = 0.0f, grabDb = -90.0f;
     juce::Point<float> lastMousePos { -1.0f, -1.0f };
     double hoverStartMs = 0.0;
-    std::array<float, LoboEQ4AudioProcessor::fftSize / 2> grabScopeData {};
-    std::array<float, LoboEQ4AudioProcessor::lowFftSize / 2> grabLowScopeData {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoboEQ4AudioProcessorEditor)
 };

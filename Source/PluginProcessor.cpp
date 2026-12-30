@@ -202,10 +202,23 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
             }
         }
 
-        for (int s = 0; s < numStages; ++s)
-            *filters[i][size_t(s)].state = *coeffs;
-    }
-}
+        if ((type == 3 || type == 4) && soloBand.load() != i)
+        {
+            for (int s = 0; s < numStages; ++s)
+            {
+                float bwQ = 0.5f / std::cos((2.0f * float(s) + 1.0f) * juce::MathConstants<float>::pi / (4.0f * float(numStages)));
+                if (s == 0 && numStages == 1) bwQ = q;
+                auto stageCoeffs = (type == 3)
+                    ? juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, modFreq, bwQ)
+                    : juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, modFreq, bwQ);
+                *filters[i][size_t(s)].state = *stageCoeffs;
+            }
+        }
+        else
+        {
+            for (int s = 0; s < numStages; ++s)
+                *filters[i][size_t(s)].state = *coeffs;
+        }}
 
 void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {

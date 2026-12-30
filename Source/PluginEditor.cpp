@@ -422,7 +422,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         float maxVal = 0.0f;
         for (size_t i = 0; i < dst.size(); ++i)
         {
-            float db = juce::Decibels::gainToDecibels(fftWork[i] * 4.0f / float(LoboEQ4AudioProcessor::fftSize), floorDb);
+            float db = juce::Decibels::gainToDecibels(fftWork[i] * 2.0f / float(LoboEQ4AudioProcessor::fftSize), floorDb);
             float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
             dst[i] = (norm > dst[i]) ? (dst[i] * 0.25f + norm * 0.75f) : (dst[i] * decay);
             maxVal = juce::jmax(maxVal, dst[i]);
@@ -454,7 +454,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         lowForwardFFT.performFrequencyOnlyForwardTransform(lowWork.data());
         for (int i = 0; i < LoboEQ4AudioProcessor::lowFftSize / 2; ++i)
         {
-            float db = juce::Decibels::gainToDecibels(lowWork[size_t(i)] * 4.0f / float(LoboEQ4AudioProcessor::lowFftSize), floorDb);
+            float db = juce::Decibels::gainToDecibels(lowWork[size_t(i)] * 2.0f / float(LoboEQ4AudioProcessor::lowFftSize), floorDb);
             float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
             lowScopeData[size_t(i)] = (norm > lowScopeData[size_t(i)]) ? (lowScopeData[size_t(i)] * 0.25f + norm * 0.75f) : (lowScopeData[size_t(i)] * decay);
         }
@@ -558,8 +558,16 @@ void LoboEQ4AudioProcessorEditor::drawSpectrum(juce::Graphics& g, juce::Rectangl
         for (float px = 0.0f; px <= area.getWidth(); px += 1.5f)
         {
             float freq = xToFreq(area.getX() + px, area);
-            float v = sampleSmooth(data, freq);
-
+            float v = 0.0f;
+            if (&data == &scopeData && freq < 600.0f)
+                v = sampleSmooth(data, freq);
+            else
+            {
+                float f0 = xToFreq(area.getX() + px - 0.75f, area), f1 = xToFreq(area.getX() + px + 0.75f, area);
+                int b0 = juce::jlimit(1, int(data.size()) - 1, int(f0 * float(LoboEQ4AudioProcessor::fftSize) / float(sr)));
+                int b1 = juce::jlimit(b0, int(data.size()) - 1, int(f1 * float(LoboEQ4AudioProcessor::fftSize) / float(sr)));
+                for (int b = b0; b <= b1; ++b) v = juce::jmax(v, data[size_t(b)]);
+            }
             float tiltOffset = (tilt * std::log2(freq / 1000.0f)) / 90.0f;
             float val = juce::jlimit(0.0f, 1.0f, v + tiltOffset);
             pts.push_back({ area.getX() + px, juce::jmap(val, 0.0f, 1.0f, area.getBottom(), area.getY()) });
@@ -661,6 +669,19 @@ void LoboEQ4AudioProcessorEditor::drawEQCurves(juce::Graphics& g, juce::Rectangl
             float f = xToFreq(area.getX() + px, area);
             double magS = std::pow(staticCoeffs->getMagnitudeForFrequency(f, sr), double(numStages));
             double magD = std::pow(dynCoeffs->getMagnitudeForFrequency(f, sr), double(numStages));
+            if (type == 3 || type == 4)
+            {
+                magS = 1.0;
+                for (int s = 0; s < numStages; ++s)
+                {
+                    float bwQ = (s == 0 && numStages == 1) ? q : 0.5f / std::cos((2.0f * float(s) + 1.0f) * juce::MathConstants<float>::pi / (4.0f * float(numStages)));
+                    auto c = (type == 3)
+                        ? juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, safeFreq, bwQ)
+                        : juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, safeFreq, bwQ);
+                    magS *= c->getMagnitudeForFrequency(f, sr);
+                }
+                magD = magS;
+            }
             if (type == 0 && numStages > 1)
             {
                 float ratio = juce::jmax(f / safeFreq, safeFreq / f);

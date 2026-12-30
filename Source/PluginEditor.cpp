@@ -407,7 +407,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
     }
 
     int rangeId = specRangeBox.getSelectedId();
-    float floorDb = (rangeId == 1) ? -60.0f : -120.0f;);
+    float floorDb = (rangeId == 1) ? -60.0f : -120.0f);
     int speedId = specSpeedBox.getSelectedId();
     float decay = (speedId == 1) ? 0.96f : (speedId == 3 ? 0.72f : 0.86f);
 

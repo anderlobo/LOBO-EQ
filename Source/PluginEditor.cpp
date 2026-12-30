@@ -28,7 +28,7 @@ void LoboLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int widt
     juce::Path ptr;
     ptr.addRoundedRectangle(-1.2f, -radius + 2.0f, 2.4f, radius * 0.45f, 1.0f);
     g.setColour(juce::Colours::white.withAlpha(0.9f));
-    g.fillPath(ptr, ju::AffineTransform::rotation(angle).translated(centre.x, centre.y));
+    g.fillPath(ptr, juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
 }
 
 LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& p)

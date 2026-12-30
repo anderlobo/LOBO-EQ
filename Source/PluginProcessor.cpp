@@ -358,8 +358,9 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             fifoIndex = 0;
         }
 
-        lowFifo[lowFifoIndex++] = ch0[i];
-        if (lowFifoIndex == lowFftSize)
+        std::copy(lowFifo.begin() + 1, lowFifo.end(), lowFifo.begin());
+        lowFifo[lowFftSize - 1] = ch0[i];
+        if (++lowFifoIndex >= 2048)
         {
             if (!nextLowFFTBlockReady.load())
             {
@@ -367,8 +368,7 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 nextLowFFTBlockReady.store(true);
             }
             lowFifoIndex = 0;
-        }
-    }
+        }    }
 }
 
 void LoboEQ4AudioProcessor::getStateInformation(juce::MemoryBlock& destData)

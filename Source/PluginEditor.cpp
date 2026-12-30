@@ -407,7 +407,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
     }
 
     int rangeId = specRangeBox.getSelectedId();
-    float floorDb = (rangeId == 1) ? -60.0f : (rangeId == 3 ? -120.0f : -90.0f);
+    float floorDb = (rangeId == 1) ? -60.0f : -120.0f;);
     int speedId = specSpeedBox.getSelectedId();
     float decay = (speedId == 1) ? 0.96f : (speedId == 3 ? 0.72f : 0.86f);
 
@@ -422,7 +422,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         float maxVal = 0.0f;
         for (size_t i = 0; i < dst.size(); ++i)
         {
-            float db = juce::Decibels::gainToDecibels(fftWork[i] * 8.0f / float(LoboEQ4AudioProcessor::fftSize), floorDb);
+            float db = juce::Decibels::gainToDecibels(fftWork[i] * 4.0f / float(LoboEQ4AudioProcessor::fftSize), floorDb);
             float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
             dst[i] = (norm > dst[i]) ? (dst[i] * 0.25f + norm * 0.75f) : (dst[i] * decay);
             maxVal = juce::jmax(maxVal, dst[i]);
@@ -454,7 +454,7 @@ void LoboEQ4AudioProcessorEditor::timerCallback()
         lowForwardFFT.performFrequencyOnlyForwardTransform(lowWork.data());
         for (int i = 0; i < LoboEQ4AudioProcessor::lowFftSize / 2; ++i)
         {
-            float db = juce::Decibels::gainToDecibels(lowWork[size_t(i)] * 5.0f / float(LoboEQ4AudioProcessor::lowFftSize), floorDb);
+            float db = juce::Decibels::gainToDecibels(lowWork[size_t(i)] * 4.0f / float(LoboEQ4AudioProcessor::lowFftSize), floorDb);
             float norm = juce::jlimit(0.0f, 1.0f, juce::jmap(db, floorDb, 0.0f, 0.0f, 1.0f));
             lowScopeData[size_t(i)] = (norm > lowScopeData[size_t(i)]) ? (lowScopeData[size_t(i)] * 0.25f + norm * 0.75f) : (lowScopeData[size_t(i)] * decay);
         }
@@ -850,9 +850,21 @@ void LoboEQ4AudioProcessorEditor::drawMeters(juce::Graphics& g, juce::Rectangle<
     }
 
     static float holdL = 0.0f, holdR = 0.0f;
-    holdL = (meterL > holdL) ? meterL : holdL * 0.985f;
-    holdR = (meterR > holdR) ? meterR : holdR * 0.985f;
+    static int holdTimerL = 0, holdTimerR = 0;
+    if (meterL >= holdL) { holdL = meterL; holdTimerL = 120; }
+    else if (holdTimerL > 0) --holdTimerL;
+    else holdL *= 0.96f;
 
+    if (meterR >= holdR) { holdR = meterR; holdTimerR = 120; }
+    else if (holdTimerR > 0) --holdTimerR;
+    else holdR *= 0.96f;    static float topHold = 0.0f;
+    float curMax = juce::jmax(meterL, meterR);
+    topHold = (curMax > topHold) ? curMax : topHold * 0.992f;
+    float topDb = juce::Decibels::gainToDecibels(topHold, -96.0f);
+    juce::String topText = (topDb <= -90.0f) ? "-inf" : juce::String(topDb, 1);
+    g.setColour(topDb > -0.1f ? juce::Colour(0xffef4444) : juce::Colour(0xffd1d5db));
+    g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+    g.drawText(topText, int(area.getX() - 8), int(area.getY() - 14), int(area.getWidth() + 16), 12, juce::Justification::centred);
     auto drawBar = [&](float level, float hold, float x)
     {
         float db = juce::Decibels::gainToDecibels(level, -70.0f);

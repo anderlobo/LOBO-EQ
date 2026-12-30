@@ -73,25 +73,23 @@ private:
     juce::ValueTree stateA, stateB;
     float viewRangeDb = 12.0f;
 
-    bool specPre = true, specPost = true, specSC = false;
+    bool specPre = true, specPost = true, specSC = false, specCollision = true;
     bool showAnalyzerPopup = false;
 
     std::array<juce::Colour, LoboEQ4AudioProcessor::numBands> bandColours;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::TextButton abButton { "A/B" }, copyButton { "Copy" };
-    juce::TextButton prevPresetBtn { "<" }, nextPresetBtn { ">" }, helpButton { "Help" };
+    juce::TextButton prevPresetBtn { "<" }, nextPresetBtn { ">" }, sketchButton { "Sketch" }, helpButton { "Help" };
     juce::ComboBox presetBox, phaseBox;
 
     juce::ToggleButton autoGainBtn { "Auto" };
-    juce::Slider outGainSlider;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outGainAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> phaseAtt;
 
     juce::ComboBox specResBox, specSpeedBox, specRangeBox;
     juce::Slider specTiltSlider;
-    juce::ToggleButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" };
+    juce::ToggleButton specPreBtn { "Pre" }, specPostBtn { "Post" }, specSCBtn { "SC" }, specColBtn { "Col" };
 
     juce::Slider freqSlider, gainSlider, qSlider, dynSlider, atkSlider, relSlider, densitySlider;
     juce::ComboBox typeBox, slopeBox, placementBox;
@@ -105,8 +103,14 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt, scBandAtt;
 
     juce::Rectangle<float> analyzerBtnRect, outGainRect, helpBtnRect, powerBtnRect, rangeBadgeRect;
+    juce::Rectangle<float> miniSoloRect, miniBypRect, miniDelRect, bandPanelPillRect;
 
     bool isMarqueeSelecting = false;
+    bool draggingOutGain = false;
+    float outGainDragStartY = 0.0f, outGainDragStartDb = 0.0f;
+    bool sketchMode = false, isSketching = false;
+    std::vector<juce::Point<float>> sketchPoints;
+    std::array<float, LoboEQ4AudioProcessor::SharedSpectrumHub::numBins> collisionBins {};
     juce::Point<float> marqueeStart;
     juce::Rectangle<float> marqueeRect;
     std::vector<int> multiSelectedBands;

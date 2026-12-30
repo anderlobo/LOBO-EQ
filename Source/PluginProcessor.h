@@ -50,6 +50,20 @@ public:
 
     static int slopeIndexToStages(int idx);
 
+    struct SharedSpectrumHub
+    {
+        static constexpr int maxInstances = 16;
+        static constexpr int numBins = 64;
+        struct Slot
+        {
+            std::atomic<void*> owner { nullptr };
+            std::atomic<double> lastSeenMs { 0.0 };
+            std::array<std::atomic<float>, numBins> bins {};
+        };
+        std::array<Slot, maxInstances> slots {};
+    };
+    juce::SharedResourcePointer<SharedSpectrumHub> sharedSpectrum;
+
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
 
@@ -74,6 +88,8 @@ private:
     void updateFilters(const juce::AudioBuffer<float>& mainBus, const juce::AudioBuffer<float>* scBus);
 
     double currentSampleRate = 44100.0;
+    double activeFilterSampleRate = 44100.0;
+    juce::dsp::Oversampling<float> oversampler { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR };
 
     std::array<std::array<juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>,
         juce::dsp::IIR::Coefficients<float>>, maxStagesPerBand>, numBands> filters;
@@ -92,7 +108,31 @@ private:
     std::array<juce::dsp::Complex<float>, linFftSize> linWorkIn {}, linWorkOut {};
     int linBufPos = 0;
     bool linHasMS = false;
-    void updateLinearPhaseKernels();
+    bool linKernelDirty = true;
+    struct BandParamPtrs
+    {
+        std::atomic<float>* created = nullptr;
+        std::atomic<float>* bypassed = nullptr;
+        std::atomic<float>* sc = nullptr;
+        std::atomic<float>* freq = nullptr;
+        std::atomic<float>* gain = nullptr;
+        std::atomic<float>* q = nullptr;
+        std::atomic<float>* dyn = nullptr;
+        std::atomic<float>* atk = nullptr;
+        std::atomic<float>* rel = nullptr;
+        std::atomic<float>* density = nullptr;
+        std::atomic<float>* type = nullptr;
+        std::atomic<float>* slope = nullptr;
+        std::atomic<float>* placement = nullptr;
+    };
+    std::array<BandParamPtrs, numBands> bp {};
+    std::atomic<float>* pGlobalBypass = nullptr;
+    std::atomic<float>* pAutoGain = nullptr;
+    std::atomic<float>* pOutGain = nullptr;
+    std::atomic<float>* pPhaseMode = nullptr;
+    struct BandSnap { float f=0, g=0, q=0, d=0; int t=0, s=0, pl=0; bool cr=false, by=false; };
+    std::array<BandSnap, numBands> prevLinSnap {};
+    void updateLinearPhaseKernels(bool force);
 
     juce::dsp::FFT specFFT { specFftOrder };
     std::array<float, specFftSize> specHann {};

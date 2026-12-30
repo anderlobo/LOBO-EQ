@@ -120,7 +120,7 @@ LoboEQ4AudioProcessorEditor::LoboEQ4AudioProcessorEditor(LoboEQ4AudioProcessor& 
     helpButton.onClick = [this]
     {
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-            "LOBO EQ4 - Guia Rapida",
+            "LOBO EQ+ - Guia Rapida",
             "Doble clic: crear banda (hasta 24)\nArrastrar nodo: Frecuencia / Ganancia\nRueda del raton: Q\nClic en valor: editar numero exacto\nClic en badge 12 dB: cambiar rango (±6 / ±12 / ±30 dB)\nArrastrar en vacio: Seleccion multiple");
     };
     addAndMakeVisible(helpButton);
@@ -1086,7 +1086,7 @@ void LoboEQ4AudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("LOBO", 44, 10, 62, 24, juce::Justification::left);
     g.setColour(juce::Colour(0xff9ca3af));
     g.setFont(juce::FontOptions(15.0f));
-    g.drawText("EQ4", 104, 11, 44, 24, juce::Justification::left);
+    g.drawText("EQ+", 104, 11, 44, 24, juce::Justification::left);
 
     juce::Rectangle<float> graphArea(8.0f, 54.0f, float(getWidth() - 48), float(getHeight() - 88));
     drawGrid(g, graphArea);

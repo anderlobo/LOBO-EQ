@@ -103,8 +103,6 @@ void LoboEQ4AudioProcessor::updateFilters(const juce::AudioBuffer<float>& mainBu
 {
     int numSamples = mainBus.getNumSamples();
     bool scValid = (scBus != nullptr && scBus->getNumChannels() > 0 && scBus->getNumSamples() >= numSamples);
-    if (detectorBuffer.getNumSamples() < numSamples)
-        detectorBuffer.setSize(1, numSamples, false, false, true);
 
     for (int i = 0; i < numBands; ++i)
     {
@@ -260,8 +258,7 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     }
 
     int phaseMode = static_cast<int>(apvts.getRawParameterValue("phase_mode")->load());
-    setLatencySamples(phaseMode == 2 ? fftSize / 2 : (phaseMode == 1 ? 4 : 0));
-
+    setLatencySamples(0);
     int totalSamples = mainBus.getNumSamples();
     constexpr int subSize = 16;
     for (int offset = 0; offset < totalSamples; offset += subSize)
@@ -358,17 +355,19 @@ void LoboEQ4AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             fifoIndex = 0;
         }
 
-        std::copy(lowFifo.begin() + 1, lowFifo.end(), lowFifo.begin());
-        lowFifo[lowFftSize - 1] = ch0[i];
+        lowFifo[size_t(lowWriteIdx)] = ch0[i];
+        lowWriteIdx = (lowWriteIdx + 1) & (lowFftSize - 1);
         if (++lowFifoIndex >= 2048)
         {
             if (!nextLowFFTBlockReady.load())
             {
-                std::copy(lowFifo.begin(), lowFifo.end(), lowFftData.begin());
+                int firstPart = lowFftSize - lowWriteIdx;
+                std::copy(lowFifo.begin() + lowWriteIdx, lowFifo.end(), lowFftData.begin());
+                std::copy(lowFifo.begin(), lowFifo.begin() + lowWriteIdx, lowFftData.begin() + firstPart);
                 nextLowFFTBlockReady.store(true);
             }
             lowFifoIndex = 0;
-        }    }
+        }   }
 }
 
 void LoboEQ4AudioProcessor::getStateInformation(juce::MemoryBlock& destData)

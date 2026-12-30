@@ -51,6 +51,7 @@ public:
     std::array<float, lowFftSize> lowFifo {};
     std::array<float, lowFftSize * 2> lowFftData {};
     int lowFifoIndex = 0;
+    int lowWriteIdx = 0;
     std::atomic<bool> nextLowFFTBlockReady { false };
     std::atomic<float> outPeakL { 0.0f }, outPeakR { 0.0f };
     std::array<std::atomic<float>, numBands> currentDynOffsetDb {};

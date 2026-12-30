@@ -857,7 +857,9 @@ void LoboEQ4AudioProcessorEditor::drawMeters(juce::Graphics& g, juce::Rectangle<
 
     if (meterR >= holdR) { holdR = meterR; holdTimerR = 120; }
     else if (holdTimerR > 0) --holdTimerR;
-    else holdR *= 0.96f;    static float topHold = 0.0f;
+    else holdR *= 0.96f;
+
+    static float topHold = 0.0f;
     float curMax = juce::jmax(meterL, meterR);
     topHold = (curMax > topHold) ? curMax : topHold * 0.992f;
     float topDb = juce::Decibels::gainToDecibels(topHold, -96.0f);
@@ -865,6 +867,7 @@ void LoboEQ4AudioProcessorEditor::drawMeters(juce::Graphics& g, juce::Rectangle<
     g.setColour(topDb > -0.1f ? juce::Colour(0xffef4444) : juce::Colour(0xffd1d5db));
     g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
     g.drawText(topText, int(area.getX() - 8), int(area.getY() - 14), int(area.getWidth() + 16), 12, juce::Justification::centred);
+
     auto drawBar = [&](float level, float hold, float x)
     {
         float db = juce::Decibels::gainToDecibels(level, -70.0f);
